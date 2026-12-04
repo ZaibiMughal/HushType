@@ -19,6 +19,15 @@ word limit, and nothing you say leaves your computer.
 - **About 100 languages.** Auto detects what you speak, or pick one from the
   menu. Mixed language speech works too.
 - **Hands free.** Double tap the hotkey to keep recording without holding it.
+- **Keep talking.** Start the next recording while the last one is still
+  being transcribed; they are pasted in order.
+- **Names spelled right.** HushType reads the names on your screen (the
+  window title and the text around your cursor), so a project name you can
+  see is a project name it spells correctly.
+- **Self-corrections.** "Let's meet Tuesday, no wait, Wednesday" becomes
+  "Let's meet Wednesday".
+- **Command Mode.** Select text, hold the hotkey and say "make this shorter",
+  "turn this into bullet points" or "translate this to Urdu".
 - **Voice submit.** End with "and send" to paste and press Enter.
 - **Translate to English.** Speak any language, get English text.
 - **Clean output.** Filler words ("um", "uh") removed, your custom spellings
@@ -38,6 +47,10 @@ word limit, and nothing you say leaves your computer.
   locally.
 - Network is used only to download models (once) and for the optional cloud
   sync, which is off unless you set it up yourself.
+- To spell names right, HushType reads the focused window's title and the
+  text near your cursor when you start a recording. That text stays in
+  memory for that one dictation and is never saved, logged or sent anywhere.
+  Turn it off in **Settings**, "Spell names from the screen".
 - Everything HushType stores is in `~/.flowlocal/` (settings, history, the
   last 5 recordings, saved recordings). The log at
   `~/Library/Logs/HushType.log` records timings and sizes, never your
@@ -89,12 +102,16 @@ menu bar icon stops showing the busy state, hold Right Option and speak.
 | End with **"format it for WhatsApp"** (or Gmail, Notion, Linear, LinkedIn) | Rewritten for that platform and copied to the clipboard |
 | End with **"save this"** or **"save as pricing reply"** | Saved for later instead of pasted |
 | Start with **"paste saved"** and describe it | Finds a saved recording and pastes it |
+| **Select text**, then say "make this shorter" (or rewrite, translate, summarize, turn this into ...) | Command Mode: the selection is rewritten in place |
+| Say **"no wait"**, "sorry, I mean", "actually make that" or "scratch that" | Only the corrected version is kept |
 
 A small pill at the top of the screen shows Recording and Transcribing, and
 the menu bar icon mirrors it.
 
 ### Menu
 
+- **Settings…:** a window with every common option, the smart features and
+  your dictionary.
 - **Fast mode (smaller model):** much quicker, best for English. Turn it off
   for other languages and for names.
 - **Translate to English:** speak any language, English is pasted.
@@ -107,7 +124,7 @@ the menu bar icon mirrors it.
   If you pick Fn, set System Settings, Keyboard, "Press 🌐 key to" to
   "Do Nothing" so macOS does not open its own emoji picker or dictation.
 - **Edit dictionary:** names and terms Whisper should spell your way, one per
-  line.
+  line. Near misses are fixed too ("super base" becomes "Supabase").
 - **Copy last dictation** and **Transcribe last recording again:** recovery
   when something went wrong.
 - **Open history** and **Open saved recordings.**
@@ -168,7 +185,23 @@ ollama pull nomic-embed-text  # search saved recordings by meaning
 ```
 
 Without Ollama, dictation works fully. Polish is skipped, formatting copies
-the raw text, and saved recording search matches words instead of meaning.
+the raw text, self-corrections are left as spoken, Command Mode tells you it
+needs Ollama (it never pastes your instruction over the selection), and saved
+recording search matches words instead of meaning.
+
+### Command Mode
+
+Select some text in any app where you can type, hold the hotkey and say what
+to do with it: "make this more formal", "shorten it", "fix the grammar",
+"translate this to Urdu", "turn this into a bullet list". The local model
+rewrites the selection and pastes the result over it.
+
+To keep normal dictation safe, Command Mode only triggers when text is
+selected and you start with an editing verb. Verbs such as rewrite, shorten,
+summarize and translate always count; general ones such as make, turn, fix
+and change count only when you point at the text ("make **this** shorter").
+"Make sure you bring the files" is typed as usual. Turn it off in
+**Settings**.
 
 ### Saved recordings
 
@@ -184,9 +217,10 @@ the raw text, and saved recording search matches words instead of meaning.
 
 ## Settings
 
-The menu covers the common options. Everything else is in
-`~/.flowlocal/config.json` (menu, **Edit settings file**); restart HushType
-after editing. Useful keys:
+**Settings…** in the menu covers the common options and applies changes at
+once. Everything else is in `~/.flowlocal/config.json` (**Open advanced
+settings file** in Settings); restart HushType after editing it by hand.
+Useful keys:
 
 | Key | Default | What it does |
 |---|---|---|
@@ -201,6 +235,9 @@ after editing. Useful keys:
 | `app_tones` | chat apps casual, mail professional, editors technical | Tone used by AI polish per app |
 | `polish_model`, `format_model`, `classify_model`, `embed_model` | Qwen 2.5 1.5b / 3b, nomic-embed-text | Ollama models |
 | `show_overlay`, `sound_cues` | `true` | The on screen pill and start/stop sounds |
+| `context_awareness` | `true` | Read names from the screen to spell them right |
+| `self_corrections` | `true` | Apply "no wait", "I mean" corrections (Ollama) |
+| `command_mode` | `true` | Edit selected text by voice (Ollama) |
 
 ## Optional: cloud sync and web dashboard
 
