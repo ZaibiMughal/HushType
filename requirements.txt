@@ -1,7 +1,7 @@
 # Runtime dependencies (macOS on Apple Silicon only). Tested versions.
 mlx-whisper==0.4.3
 mlx==0.32.0
-numpy==2.4.6
+numpy==2.5.5
 sounddevice==0.5.5
 rumps==0.4.0
 pyobjc-core==12.2.1
