@@ -203,6 +203,11 @@ and change count only when you point at the text ("make **this** shorter").
 "Make sure you bring the files" is typed as usual. Turn it off in
 **Settings**.
 
+The result replaces only your selection and is never sent or submitted for
+you; press ⌘Z to undo it. Small local models can be steered by text inside
+the selection, so read the result before sending when you edit text that
+someone else wrote.
+
 ### Saved recordings
 
 - **Save:** end a dictation with "save this". It gets a short title and
