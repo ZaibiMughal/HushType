@@ -8,9 +8,7 @@ text appears wherever your cursor is. Speech recognition runs entirely on your
 Mac with OpenAI's Whisper model, so there is no account, no subscription, no
 word limit, and nothing you say leaves your computer.
 
-<!-- Demo GIF: record a short screen capture (hold key, speak, text appears)
-     and save it as docs/demo.gif, then uncomment the next line. -->
-<!-- ![HushType demo](docs/demo.gif) -->
+![HushType demo: hold Right Option, speak, and the text appears where you type](docs/demo.gif)
 
 ## Features
 
