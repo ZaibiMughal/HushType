@@ -1,0 +1,23 @@
+name: Language accuracy report
+description: Tell us how well HushType works in your language
+labels: [language]
+body:
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      placeholder: Urdu, Hindi, Tamil...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [Auto detect, Language picked in the menu, Fast mode, Translate to English]
+  - type: textarea
+    id: examples
+    attributes:
+      label: What you said and what was written
+      description: A few examples help most. Please do not attach recordings of other people.
+    validations:
+      required: true

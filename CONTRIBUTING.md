@@ -1,0 +1,53 @@
+# Contributing to HushType
+
+Thanks for helping. Bug reports, accuracy reports for your language, and pull
+requests are all welcome.
+
+## Development setup
+
+```bash
+./scripts/setup.sh                     # creates .venv and builds the app
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest                                 # fast suite, about 10 seconds
+pytest -m slow                         # real Whisper inference (downloads a model)
+./run.sh                               # run from the terminal instead of the app
+```
+
+The app in /Applications runs the code in your clone, so after a change just
+quit HushType from the menu bar and open it again. Logs are in
+`~/Library/Logs/HushType.log`.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first; it explains the
+threading rules that keep the app from freezing.
+
+## Guidelines
+
+- **Keep it local.** Nothing a user says may leave the Mac unless they turned
+  on cloud sync. New network calls need a very good reason.
+- **Never log dictated text,** search queries or titles. Log sizes, timings
+  and scores.
+- **Tests do not touch the network, Ollama, the microphone or the
+  clipboard.** Inject fakes the way the existing tests do (see
+  `tests/test_app_flow.py`), and pass `tmp_path` to functions that take
+  paths.
+- **Real phrasings make the best tests.** If a voice command or cleanup rule
+  misfires on something you actually said, add that exact sentence as a test
+  case.
+- **Small, focused changes.** One fix or feature per pull request, with a
+  test. Match the style of the surrounding code.
+- **No new dependencies** without discussing it in an issue first.
+
+## Pull requests
+
+1. Fork, create a branch, make your change with tests.
+2. Run `pytest` and make sure it passes.
+3. If you changed behaviour users can see, update README.md.
+4. Open the pull request and describe what you changed and how you tested
+   it (for audio changes: which mic, which language).
+
+## Reporting language accuracy
+
+Whisper's quality varies by language. Issues that say "language X, model Y,
+this sentence came out as Z" help decide defaults and documentation. Please
+do not attach recordings of other people.
