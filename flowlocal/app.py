@@ -11,8 +11,9 @@ from pathlib import Path
 import rumps
 from PyObjCTools import AppHelper
 
-from flowlocal import (autostart, chooser, dictsync, focus, guards, history,
-                       notes, permissions, recordings, secrets, snippets, sync)
+from flowlocal import (autostart, chooser, context, dictsync, edits, focus,
+                       guards, history, notes, permissions, recordings,
+                       secrets, snippets, sync)
 from flowlocal.classify import classify
 from flowlocal.board import PermissionBoard
 from flowlocal.cleanup import apply_corrections, clean
@@ -42,6 +43,28 @@ SNIPPETS_DIR = CONFIG_DIR / "snippets"
 COPIED_NOTICE = "Copied. Press ⌘V to paste"
 NOTICE_SEC = 4
 HANG_DUMP_SEC = {"action": 10, "process": 90}  # stack dump if a step exceeds this
+SCREEN_WAIT_SEC = 1.0  # how long processing waits for the on-screen context
+
+
+class Target:
+    """Where one dictation goes, captured when its recording starts. The
+    on-screen context is read on a side thread so recording starts at once."""
+
+    def __init__(self, want_terms: bool):
+        self.app = frontmost_app()
+        self.focus = focus.snapshot()
+        self._screen = context.Screen()
+        self._ready = threading.Event()
+        def read():
+            try:
+                self._screen = context.capture(want_terms)
+            finally:
+                self._ready.set()
+        threading.Thread(target=read, daemon=True).start()
+
+    def screen(self) -> context.Screen:
+        self._ready.wait(SCREEN_WAIT_SEC)
+        return self._screen
 
 
 def _log(message: str) -> None:
@@ -123,8 +146,10 @@ class FlowLocalApp(rumps.App):
         self.autostart_item.state = autostart.is_enabled()
         self.sync_item = rumps.MenuItem("Cloud sync", callback=self._toggle_sync)
         self.sync_item.state = bool(self.cfg["sync_enabled"])
+        self.settings_window = None
         self.menu = [
             self.enabled_item,
+            rumps.MenuItem("Settings…", callback=self._show_settings),
             None,
             self.fast_item,
             self.translate_item,
@@ -165,6 +190,12 @@ class FlowLocalApp(rumps.App):
         self._recording = False
         self._model_ready = False
         self._target_focus: focus.Focus | None = None
+        self._screen = context.Screen()
+        self._next_target: Target | None = None
+        # Recordings are transcribed one at a time, in order, on their own
+        # worker, so a new recording can start while the last is processed.
+        self._jobs: queue.Queue = queue.Queue()
+        threading.Thread(target=self._job_loop, daemon=True).start()
         # Hotkey actions run on one worker thread, in order. The event tap
         # callback runs on the main thread, and audio start/stop can block
         # (CoreAudio device changes); blocking there froze the whole app.
@@ -198,6 +229,11 @@ class FlowLocalApp(rumps.App):
                 self.overlay = Overlay()
             self.overlay.show(text)
         AppHelper.callAfter(go)
+
+    def _status(self, text: str) -> None:
+        """Progress text, unless a newer recording is using the overlay."""
+        if not getattr(self, "_recording", False):
+            self._overlay_show(text)
 
     def _overlay_hide(self) -> None:
         self._overlay_gen += 1
@@ -268,7 +304,7 @@ class FlowLocalApp(rumps.App):
                 _log(f"hotkey {action} failed:\n{traceback.format_exc()}")
 
     def _start_recording(self):
-        if not self._model_ready or self._busy or not self.enabled_item.state:
+        if not self._model_ready or not self.enabled_item.state:
             return
         try:
             self.recorder.start()
@@ -281,8 +317,7 @@ class FlowLocalApp(rumps.App):
         if self.recorder.last_start_retried:
             _log("audio helper failed or hung (device change?); restarted it")
         _log("recording started")
-        self._target_app = frontmost_app()
-        self._target_focus = focus.snapshot()
+        self._next_target = Target(bool(self.cfg["context_awareness"]))
         self._set_icon(ICON_REC)
         self._overlay_show("●  Recording · Esc to cancel")
         if self.cfg["sound_cues"]:
@@ -299,8 +334,12 @@ class FlowLocalApp(rumps.App):
         _log(f"recording stopped ({audio.shape[0] / SAMPLE_RATE:.1f}s, "
              f"{'process' if process else 'discard'})")
         if not process:
-            self._overlay_hide()
-            self._set_icon(ICON_IDLE)
+            if self._busy:
+                self._overlay_show("Transcribing…")
+                self._set_icon(ICON_BUSY)
+            else:
+                self._overlay_hide()
+                self._set_icon(ICON_IDLE)
             return
         if self.cfg["sound_cues"]:
             _play(SOUND_STOP)
@@ -308,27 +347,41 @@ class FlowLocalApp(rumps.App):
             recordings.save(audio, RECORDINGS_DIR)  # kept for "transcribe again"
         except Exception:
             _log(f"could not save recording:\n{traceback.format_exc()}")
-        self._begin_processing(audio)
+        self._begin_processing(audio, self._next_target)
 
-    def _begin_processing(self, audio):
+    def _begin_processing(self, audio, target: Target):
         self._set_icon(ICON_BUSY)
         self._overlay_show("Transcribing…")
-        self._busy = True  # before the thread starts, so no new recording slips in
-        threading.Thread(target=self._process, args=(audio,), daemon=True).start()
+        self._busy = True
+        self._jobs.put((audio, target))
+
+    def _job_loop(self):
+        while True:
+            audio, target = self._jobs.get()
+            self._busy = True
+            self._target_app = target.app if target else ""
+            self._target_focus = target.focus if target else None
+            self._screen = target.screen() if target else context.Screen()
+            if self._recording:
+                self._set_icon(ICON_REC)
+            else:
+                self._set_icon(ICON_BUSY)
+                self._overlay_show("Transcribing…")
+            self._process(audio)
 
     def _retry_recording(self):
         """Runs on the action worker, so it never overlaps a recording."""
-        if self._recording or self._busy or not self._model_ready:
-            _notify("Busy right now. Try again in a moment.")
+        if self._recording or not self._model_ready:
+            _notify("Finish the current recording first.")
             return
         path = recordings.latest(RECORDINGS_DIR)
         if path is None:
             _notify("No saved recording yet.")
             return
         _log(f"transcribing saved recording again: {path.name}")
-        self._target_app = frontmost_app()
-        self._target_focus = focus.snapshot()  # paste where the cursor is now
-        self._begin_processing(recordings.load(path))
+        # paste where the cursor is now
+        target = Target(bool(self.cfg["context_awareness"]))
+        self._begin_processing(recordings.load(path), target)
 
     # -- pipeline ----------------------------------------------------------
     def _process(self, audio):
@@ -351,16 +404,32 @@ class FlowLocalApp(rumps.App):
                             "device and level in System Settings, Sound.")
                 return
             started = time.monotonic()
-            text = self.transcriber.transcribe(guards.boost(audio))
-            _log(f"transcribed {len(text)} chars in {time.monotonic() - started:.1f}s")
+            screen = getattr(self, "_screen", None) or context.Screen()
+            text = self.transcriber.transcribe(guards.boost(audio),
+                                               hints=screen.terms)
+            _log(f"transcribed {len(text)} chars in "
+                 f"{time.monotonic() - started:.1f}s "
+                 f"({len(screen.terms)} screen hints)")
             if not text or guards.is_hallucination(text, audio):
                 _log(f"dropped a {len(text)}-char transcript as a likely "
                      f"hallucination (rms {guards.rms(audio):.5f})")
                 text = ""
                 return
+            if self.cfg["self_corrections"] and edits.has_self_correction(text):
+                # before cleanup, which removes "I mean"
+                self._status("Fixing…")
+                text = edits.fix_self_corrections(
+                    text, self.cfg["format_model"], self.cfg["format_timeout_sec"])
             if self.cleanup_item.state:
                 text = clean(text)
             text = apply_corrections(text, self.cfg["corrections"])
+            text = context.snap(text, list(screen.terms) + guards.dictionary_terms(
+                self.cfg["dictionary_path"]))
+            if self.cfg["command_mode"] and screen.selection.strip() \
+                    and edits.is_edit_instruction(text):
+                saved = True  # an instruction, not text to keep
+                notice = self._edit_selection(screen.selection, text)
+                return
             # "paste saved <description>": a search, not content to keep
             query = notes.extract_note(text, self.cfg["recall_phrases"])
             if query is not None:
@@ -386,7 +455,7 @@ class FlowLocalApp(rumps.App):
                 return
             text, action = extract_command(text, self.cfg["submit_phrases"])
             if self.polish_item.state and text:
-                self._overlay_show("Polishing…")
+                self._status("Polishing…")
                 tone = tone_for(getattr(self, "_target_app", ""),
                                 self.cfg["app_tones"])
                 text = polish(text, self.cfg["polish_model"],
@@ -428,20 +497,44 @@ class FlowLocalApp(rumps.App):
                 _notify(f"Transcription failed: {e}")
         finally:
             self._busy = False
-            if notice:
-                self._overlay_notice(notice)
+            if getattr(self, "_recording", False):
+                # a newer recording owns the overlay and icon
+                if notice:
+                    _notify(notice)
             else:
-                self._overlay_hide()
-            self._set_icon(ICON_IDLE)
+                if notice:
+                    self._overlay_notice(notice)
+                else:
+                    self._overlay_hide()
+                self._set_icon(ICON_IDLE)
+
+    # -- Command Mode --------------------------------------------------------
+    def _edit_selection(self, selection: str, instruction: str) -> str | None:
+        """Rewrite the selected text as spoken and paste it over itself."""
+        self._status("Editing selection…")
+        try:
+            edited = edits.apply_edit(selection, instruction,
+                                      self.cfg["format_model"],
+                                      self.cfg["format_timeout_sec"])
+        except edits.EditError as e:
+            _log(f"command mode failed: {e}")
+            return "Command Mode needs Ollama running"
+        _log(f"edited a {len(selection)}-char selection into {len(edited)} chars")
+        history.append(f"[edit] {edited}", 0.0, HISTORY_PATH)
+        if focus.changed(self._target_focus, focus.snapshot()):
+            set_clipboard(edited)
+            return COPIED_NOTICE
+        paste_text(edited, self.cfg["clipboard_restore_delay_sec"])
+        return "Edited"
 
     # -- saved recordings ----------------------------------------------------
     def _save_snippet(self, text: str, name: str | None, audio,
                       duration: float) -> str:
         if self.polish_item.state:
-            self._overlay_show("Polishing…")
+            self._status("Polishing…")
             text = polish(text, self.cfg["polish_model"],
                           self.cfg["polish_timeout_sec"])
-        self._overlay_show("Saving…")
+        self._status("Saving…")
         title, keywords = snippets.describe(text, self.cfg["classify_model"],
                                             self.cfg["format_timeout_sec"])
         if name:
@@ -472,7 +565,7 @@ class FlowLocalApp(rumps.App):
             return "No saved recordings yet"
         if not query:
             return "Say what to find after \"paste saved\""
-        self._overlay_show("Searching saved recordings…")
+        self._status("Searching saved recordings…")
         vectors = self._index_snippets()
         query_vec = None
         if vectors is not None:
@@ -517,10 +610,10 @@ class FlowLocalApp(rumps.App):
             _notify("Empty note ignored.")
             return
         if self.polish_item.state:
-            self._overlay_show("Polishing…")
+            self._status("Polishing…")
             note = polish(note, self.cfg["polish_model"],
                           self.cfg["polish_timeout_sec"])
-        self._overlay_show("Tagging…")
+        self._status("Tagging…")
         tags = classify(note, self.cfg["classify_model"],
                         self.cfg["classify_timeout_sec"])
         if self._sync_on():
@@ -546,7 +639,7 @@ class FlowLocalApp(rumps.App):
 
     def _format_to_clipboard(self, text: str, target: str, duration: float):
         from flowlocal.paster import set_clipboard
-        self._overlay_show(f"Formatting for {target}…")
+        self._status(f"Formatting for {target}…")
         prompt = self.cfg["format_profiles"][target]["prompt"].replace(
             "{name}", self.cfg["signature_name"] or "[Your name]")
         try:
@@ -694,8 +787,44 @@ class FlowLocalApp(rumps.App):
         _notify(f"Hotkey: hold {hotkeys.LABELS[key]} to dictate.")
 
     def _open_settings(self, _):
+        self.open_settings_file()
+
+    def open_settings_file(self):
         save_config(self.cfg)  # make sure the file exists with every option
         subprocess.Popen(["open", "-t", str(CONFIG_DIR / "config.json")])
+
+    # -- settings window -----------------------------------------------------
+    def _show_settings(self, _):
+        from flowlocal.settings import SettingsWindow
+        if self.settings_window is None:
+            self.settings_window = SettingsWindow(self)
+        self.settings_window.show()
+
+    def notify(self, message: str) -> None:
+        _notify(message)
+
+    def set_option(self, key: str, value) -> None:
+        """Apply one setting from the Settings window, keeping the menu's
+        checkmarks in step."""
+        if key == "hotkey":
+            self._set_hotkey(value)
+            return
+        if key == "language":
+            if value != self.cfg["language"]:
+                self._set_language(value)
+            return
+        if key == "autostart":
+            autostart.enable() if value else autostart.disable()
+            self.autostart_item.state = autostart.is_enabled()
+            return
+        self.cfg[key] = value
+        save_config(self.cfg)
+        item = {"fast_mode": self.fast_item, "translate": self.translate_item,
+                "polish": self.polish_item, "cleanup": self.cleanup_item}.get(key)
+        if item is not None:
+            item.state = value
+        if key in ("fast_mode", "translate"):
+            self._reconfigure_transcriber()
 
     def _toggle_polish(self, item):
         item.state = not item.state

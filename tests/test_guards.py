@@ -18,6 +18,16 @@ def test_prompt_truncated_to_800_chars(tmp_path):
     p.write_text("\n".join(f"term{i:04d}" for i in range(500)))
     prompt = guards.build_initial_prompt(str(p))
     assert len(prompt) <= 800
+    assert prompt.endswith("term0499.")  # the end of the dictionary survives
+
+
+def test_prompt_puts_screen_hints_before_the_dictionary(tmp_path):
+    p = tmp_path / "dict.txt"
+    p.write_text("Priya\n")
+    prompt = guards.build_initial_prompt(str(p), ("HushType", "flowlocal"))
+    assert prompt == "Context: HushType, flowlocal. Glossary: Priya."
+    assert guards.build_initial_prompt(str(tmp_path / "none.txt"),
+                                       ("HushType",)) == "Context: HushType."
 
 
 def test_silence_detection():
