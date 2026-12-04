@@ -57,13 +57,15 @@ class Transcriber:
             np.zeros(8000, dtype=np.float32), path_or_hf_repo=self._repo,
         )
 
-    def transcribe(self, audio: np.ndarray) -> str:
+    def transcribe(self, audio: np.ndarray, hints: tuple[str, ...] = ()) -> str:
+        """hints: words seen on screen (names, projects) Whisper should
+        expect to hear."""
         extra = {"task": self._task} if self._task else {}
         result = mlx_whisper.transcribe(
             audio,
             path_or_hf_repo=self._repo,
             language=self._language,
-            initial_prompt=build_initial_prompt(self._dictionary_path),
+            initial_prompt=build_initial_prompt(self._dictionary_path, hints),
             **_TUNED,
             **extra,
         )

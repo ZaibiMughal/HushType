@@ -18,15 +18,28 @@ _HALLUCINATIONS = {
 }
 
 
-def build_initial_prompt(dictionary_path: str) -> str | None:
+def dictionary_terms(dictionary_path: str) -> list[str]:
     path = Path(dictionary_path)
     if not path.exists():
-        return None
-    terms = [t.strip() for t in path.read_text().splitlines() if t.strip()]
-    if not terms:
-        return None
-    prompt = "Glossary: " + ", ".join(terms) + "."
-    return prompt[:800]
+        return []
+    return [t.strip() for t in path.read_text().splitlines() if t.strip()]
+
+
+def build_initial_prompt(dictionary_path: str,
+                         hints: tuple[str, ...] = ()) -> str | None:
+    """Whisper prompt: on-screen hints first, then the dictionary. Whisper
+    keeps only the last ~220 prompt tokens, so the dictionary goes last and
+    always survives."""
+    terms = dictionary_terms(dictionary_path)
+    parts = []
+    if hints:
+        parts.append("Context: " + ", ".join(hints) + ".")
+    if terms:
+        parts.append("Glossary: " + ", ".join(terms) + ".")
+    prompt = " ".join(parts)
+    if len(prompt) > 800:  # keep the end, cut at a word boundary
+        prompt = prompt[-800:].split(" ", 1)[-1]
+    return prompt or None
 
 
 def rms(audio: np.ndarray) -> float:
