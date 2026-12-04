@@ -5,7 +5,7 @@ numpy==2.4.6
 sounddevice==0.5.5
 rumps==0.4.0
 pyobjc-core==12.2.1
-pyobjc-framework-Cocoa==12.2.1
+pyobjc-framework-Cocoa==13.1
 pyobjc-framework-Quartz==12.2.1
 pyobjc-framework-AVFoundation==12.2.1
 pyobjc-framework-ApplicationServices==12.2.1
