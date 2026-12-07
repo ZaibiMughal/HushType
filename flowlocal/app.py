@@ -13,13 +13,13 @@ from PyObjCTools import AppHelper
 
 from flowlocal import (autostart, chooser, context, dictsync, edits, focus,
                        guards, history, notes, permissions, recordings,
-                       secrets, snippets, sync, vocab)
+                       secrets, snippets, stats, style, sync, vocab)
 from flowlocal.classify import classify
 from flowlocal.board import PermissionBoard
 from flowlocal.cleanup import apply_corrections, clean, parse_corrections
 from flowlocal.commands import extract_command
 from flowlocal.formatter import FormatError, extract_format_target, format_text
-from flowlocal.frontapp import frontmost_app, tone_for
+from flowlocal.frontapp import TONE_PROMPTS, frontmost_app
 from flowlocal.config import CONFIG_DIR, load_config, save_config
 from flowlocal import hotkey as hotkeys
 from flowlocal.hotkey import HotkeyListener
@@ -40,6 +40,7 @@ SOUND_STOP = "/System/Library/Sounds/Bottle.aiff"
 HISTORY_PATH = CONFIG_DIR / "history.jsonl"
 RECORDINGS_DIR = CONFIG_DIR / "recordings"
 SNIPPETS_DIR = CONFIG_DIR / "snippets"
+STATS_PATH = CONFIG_DIR / "stats.json"
 COPIED_NOTICE = "Copied. Press ⌘V to paste"
 NOTICE_SEC = 4
 HANG_DUMP_SEC = {"action": 10, "process": 90}  # stack dump if a step exceeds this
@@ -146,9 +147,10 @@ class FlowLocalApp(rumps.App):
         self.autostart_item.state = autostart.is_enabled()
         self.sync_item = rumps.MenuItem("Cloud sync", callback=self._toggle_sync)
         self.sync_item.state = bool(self.cfg["sync_enabled"])
-        self.settings_window = None
+        self.main_window = None
         self.menu = [
             self.enabled_item,
+            rumps.MenuItem("Open HushType", callback=self._show_home),
             rumps.MenuItem("Settings…", callback=self._show_settings),
             None,
             self.fast_item,
@@ -168,6 +170,7 @@ class FlowLocalApp(rumps.App):
             rumps.MenuItem("Open saved recordings",
                            callback=self._open_snippets),
             rumps.MenuItem("Permissions…", callback=self._show_board),
+            rumps.MenuItem("Getting started", callback=self._show_start),
             rumps.MenuItem("Edit settings file", callback=self._open_settings),
             self.sync_item,
             rumps.MenuItem("Open dashboard", callback=self._open_dashboard),
@@ -259,9 +262,16 @@ class FlowLocalApp(rumps.App):
     # -- startup -----------------------------------------------------------
     def _warmup(self):
         import sys
+        try:
+            stats.seed_from_history(STATS_PATH, HISTORY_PATH)
+        except OSError:
+            pass
         print(f"[hushtype] permissions as seen by app: {permissions.status()}",
               file=sys.stderr, flush=True)
-        if not permissions.all_granted():
+        if not self.cfg.get("onboarded"):
+            # first launch: the Getting started page walks through permissions
+            AppHelper.callAfter(self.open_window, "start")
+        elif not permissions.all_granted():
             permissions.request_microphone()
             if not permissions.input_monitoring_granted():
                 permissions.request_input_monitoring()
@@ -463,12 +473,17 @@ class FlowLocalApp(rumps.App):
                 self._format_to_clipboard(text, target, duration)
                 return
             text, action = extract_command(text, self.cfg["submit_phrases"])
+            category = style.category_for(
+                getattr(self, "_target_app", "") or "",
+                getattr(self._target_focus, "window", None) or "",
+                self.cfg["app_categories"])
+            chosen = self.cfg["styles"].get(category, "formal")
             if self.polish_item.state and text:
                 self._status("Polishing…")
-                tone = tone_for(getattr(self, "_target_app", ""),
-                                self.cfg["app_tones"])
+                tone = TONE_PROMPTS.get(style.polish_tone(category, chosen))
                 text = polish(text, self.cfg["polish_model"],
                               self.cfg["polish_timeout_sec"], tone=tone)
+            text = style.apply(text, chosen, context.is_common)
             if not text and action is None:
                 return
             moved = focus.changed(self._target_focus, focus.snapshot())
@@ -476,6 +491,10 @@ class FlowLocalApp(rumps.App):
                 # save before pasting: a failed or misplaced paste never loses it
                 history.append(text, duration, HISTORY_PATH)
                 saved = True
+                try:
+                    stats.record(STATS_PATH, text, duration)
+                except OSError:
+                    pass  # stats are nice to have, never worth a failed paste
                 if self._sync_on():
                     mode = ("translate" if self.cfg["translate"]
                             else "fast" if self.cfg["fast_mode"] else "accurate")
@@ -802,12 +821,38 @@ class FlowLocalApp(rumps.App):
         save_config(self.cfg)  # make sure the file exists with every option
         subprocess.Popen(["open", "-t", str(CONFIG_DIR / "config.json")])
 
-    # -- settings window -----------------------------------------------------
+    # -- the HushType window ------------------------------------------------
+    def open_window(self, page: str = "home"):
+        """Main thread only."""
+        from flowlocal.window import MainWindow
+        if self.main_window is None:
+            self.main_window = MainWindow(self)
+        self.main_window.show(page)
+
+    def _show_home(self, _):
+        self.open_window("home")
+
     def _show_settings(self, _):
-        from flowlocal.settings import SettingsWindow
-        if self.settings_window is None:
-            self.settings_window = SettingsWindow(self)
-        self.settings_window.show()
+        self.open_window("settings")
+
+    def _show_start(self, _):
+        self.open_window("start")
+
+    def window_state(self) -> dict:
+        from flowlocal.window import build_state
+        return build_state(self.cfg, HISTORY_PATH, STATS_PATH)
+
+    def save_dictionary(self, words: list[str]) -> None:
+        path = Path(self.cfg["dictionary_path"])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        words = [" ".join(w.split()) for w in words if w.strip()]
+        path.write_text("".join(w + "\n" for w in words))
+
+    def copy_text(self, text: str) -> None:
+        set_clipboard(text)
+
+    def open_url(self, url: str) -> None:
+        subprocess.Popen(["open", url])
 
     def notify(self, message: str) -> None:
         _notify(message)

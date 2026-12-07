@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- local only: no network requests of any kind -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>HushType</title>
+<style>
+  :root {
+    --bg: #f6f6f4;
+    --panel: #ffffff;
+    --sidebar: #efeeeb;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --faint: #a1a1a6;
+    --line: #e4e3df;
+    --accent: #3d5afe;
+    --accent-soft: #eef1ff;
+    --good: #1f9d55;
+    --warn: #c2410c;
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 1px 1px rgba(0,0,0,.03);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --panel: #242426;
+      --sidebar: #1a1a1c;
+      --text: #f2f2f4;
+      --muted: #a1a1a8;
+      --faint: #6c6c72;
+      --line: #343437;
+      --accent: #7c8cff;
+      --accent-soft: #2a2f4d;
+      --good: #4ade80;
+      --warn: #fb923c;
+      --shadow: none;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 13px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    color: var(--text); background: var(--bg);
+    display: flex; overflow: hidden; -webkit-user-select: none; user-select: none;
+  }
+  input, textarea, .selectable { -webkit-user-select: text; user-select: text; }
+
+  /* sidebar */
+  nav {
+    width: 212px; flex: none; background: var(--sidebar);
+    border-right: 1px solid var(--line); padding: 18px 12px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 4px 10px 18px; }
+  .brand-mark {
+    width: 26px; height: 26px; border-radius: 8px; background: var(--accent);
+    display: grid; place-items: center;
+  }
+  .brand-name { font-weight: 650; font-size: 15px; letter-spacing: -.01em; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 7px 10px;
+    border-radius: 8px; color: var(--muted); cursor: default; font-weight: 500;
+  }
+  .nav-item svg { width: 16px; height: 16px; flex: none; }
+  .nav-item:hover { background: rgba(127,127,127,.08); color: var(--text); }
+  .nav-item.active { background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+  .nav-spacer { flex: 1; }
+  .nav-foot { padding: 10px; color: var(--faint); font-size: 11.5px; }
+
+  /* content */
+  main { flex: 1; overflow-y: auto; padding: 34px 40px 48px; }
+  .page { display: none; max-width: 820px; margin: 0 auto; }
+  .page.active { display: block; }
+  h1 { font-size: 22px; font-weight: 650; letter-spacing: -.02em; margin: 0 0 4px; }
+  .lede { color: var(--muted); margin: 0 0 26px; }
+  h2 {
+    font-size: 12px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); margin: 28px 0 10px;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .pad { padding: 18px 20px; }
+
+  /* stats */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat { padding: 16px 18px; }
+  .stat-label { color: var(--muted); font-size: 12px; }
+  .stat-value { font-size: 26px; font-weight: 650; letter-spacing: -.02em; margin-top: 4px; }
+  .stat-unit { font-size: 13px; color: var(--muted); font-weight: 500; margin-left: 3px; }
+  .week { display: flex; align-items: flex-end; gap: 10px; height: 120px; padding: 18px 20px 10px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+  .bar-track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+  .bar { width: 100%; border-radius: 4px 4px 2px 2px; background: var(--accent); min-height: 2px; opacity: .85; }
+  .bar.zero { background: var(--line); }
+  .bar-day { color: var(--faint); font-size: 11px; }
+  .row-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+    border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    font-weight: 600; font-size: 12px;
+  }
+
+  /* recent list */
+  .list { list-style: none; margin: 0; padding: 0; }
+  .list li {
+    display: flex; gap: 16px; align-items: flex-start; padding: 12px 20px;
+    border-top: 1px solid var(--line);
+  }
+  .list li:first-child { border-top: 0; }
+  .when { color: var(--faint); font-size: 12px; width: 86px; flex: none; padding-top: 1px; }
+  .what { flex: 1; white-space: pre-wrap; word-break: break-word; }
+  .tag {
+    display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px;
+    border-radius: 5px; background: var(--accent-soft); color: var(--accent);
+    margin-right: 6px; text-transform: uppercase; letter-spacing: .04em;
+  }
+  .empty { padding: 34px 20px; text-align: center; color: var(--muted); }
+
+  /* controls */
+  button {
+    font: inherit; font-weight: 550; border-radius: 8px; padding: 6px 14px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  }
+  button:hover { border-color: var(--faint); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 4px 8px; }
+  button.ghost:hover { color: var(--text); background: rgba(127,127,127,.1); }
+  input[type=text], select {
+    font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; outline: none;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--accent); }
+  .setting {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    padding: 14px 20px; border-top: 1px solid var(--line);
+  }
+  .setting:first-child { border-top: 0; }
+  .setting-title { font-weight: 550; }
+  .setting-help { color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .switch { position: relative; width: 36px; height: 21px; flex: none; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: var(--line); border-radius: 999px;
+    transition: background .15s;
+  }
+  .slider::before {
+    content: ""; position: absolute; width: 17px; height: 17px; left: 2px; top: 2px;
+    background: #fff; border-radius: 50%; transition: transform .15s;
+    box-shadow: 0 1px 2px rgba(0,0,0,.25);
+  }
+  .switch input:checked + .slider { background: var(--accent); }
+  .switch input:checked + .slider::before { transform: translateX(15px); }
+  .badge { font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line);
+           border-radius: 5px; padding: 0 6px; margin-left: 6px; }
+
+  /* dictionary */
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; }
+  .grid2 > div { min-width: 0; }
+  .words { display: flex; flex-wrap: wrap; gap: 6px; padding: 14px 18px; min-height: 64px; }
+  .word {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px;
+    border-radius: 7px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .word button { border: 0; background: none; padding: 0 4px; color: var(--faint); font-size: 14px; line-height: 1; }
+  .word button:hover { color: var(--warn); }
+  .add-row { display: flex; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+  .add-row input { flex: 1; min-width: 0; width: 0; }
+  .fix { display: flex; align-items: center; gap: 10px; padding: 9px 18px; border-top: 1px solid var(--line); }
+  .fix:first-child { border-top: 0; }
+  .fix .from { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+  .fix .arrow { color: var(--faint); }
+  .fix .to { font-weight: 550; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .fix .from { overflow-wrap: anywhere; }
+  .tip {
+    display: flex; gap: 12px; padding: 14px 18px; border-radius: var(--radius);
+    background: var(--accent-soft); color: var(--text); margin-top: 14px;
+  }
+  .tip b { color: var(--accent); }
+  .say { font-style: italic; }
+
+  /* style */
+  .style-row { display: flex; align-items: center; gap: 20px; padding: 16px 20px; border-top: 1px solid var(--line); }
+  .style-row:first-child { border-top: 0; }
+  .style-name { width: 170px; flex: none; }
+  .style-apps { color: var(--muted); font-size: 12px; }
+  .segmented { display: inline-flex; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+  .segmented button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; color: var(--muted); }
+  .segmented button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .preview { flex: 1; color: var(--muted); font-size: 12.5px; min-width: 0; }
+
+  /* getting started */
+  .steps { counter-reset: step; }
+  .step { display: flex; gap: 16px; padding: 18px 20px; border-top: 1px solid var(--line); }
+  .step:first-child { border-top: 0; }
+  .step-num {
+    counter-increment: step; width: 26px; height: 26px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-weight: 650; font-size: 12px;
+    background: var(--accent-soft); color: var(--accent);
+  }
+  .step-num::before { content: counter(step); }
+  .step.done .step-num { background: var(--good); color: #fff; }
+  .step.done .step-num::before { content: "✓"; }
+  .step-body { flex: 1; }
+  .step-title { font-weight: 600; margin-bottom: 3px; }
+  .perm { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .perm-name { width: 140px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); flex: none; }
+  .dot.ok { background: var(--good); }
+  textarea {
+    font: inherit; width: 100%; min-height: 76px; margin-top: 10px; resize: vertical;
+    padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--text); outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .commands { display: grid; grid-template-columns: auto 1fr; gap: 8px 18px; margin-top: 8px; }
+  .commands .say { color: var(--text); }
+  .commands span:nth-child(2n) { color: var(--muted); }
+  .status-line { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  kbd {
+    font: 600 11.5px -apple-system, sans-serif; padding: 1px 6px; border-radius: 5px;
+    border: 1px solid var(--line); border-bottom-width: 2px; background: var(--panel);
+  }
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 9px;
+    font-weight: 550; opacity: 0; transition: all .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+    .preview { display: none; }
+  }
+</style>
+</head>
+<body>
+<nav>
+  <div class="brand">
+    <div class="brand-mark">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+    </div>
+    <div class="brand-name">HushType</div>
+  </div>
+  <div class="nav-item" data-page="home">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</div>
+  <div class="nav-item" data-page="dictionary">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M9 8h6"/></svg>Dictionary</div>
+  <div class="nav-item" data-page="style">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5h16v2M9 19h6M12 5v14"/></svg>Style</div>
+  <div class="nav-item" data-page="settings">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</div>
+  <div class="nav-spacer"></div>
+  <div class="nav-item" data-page="start">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5h0"/></svg>Getting started</div>
+  <div class="nav-foot" id="version"></div>
+</nav>
+
+<main>
+  <!-- HOME -->
+  <section class="page" id="page-home">
+    <h1>Home</h1>
+    <p class="lede" id="home-lede">Hold your hotkey anywhere, speak, and let go.</p>
+    <div class="stats">
+      <div class="card stat"><div class="stat-label">Words this week</div><div class="stat-value" id="s-week">0</div></div>
+      <div class="card stat"><div class="stat-label">Total words</div><div class="stat-value" id="s-total">0</div></div>
+      <div class="card stat"><div class="stat-label">Speaking speed</div><div class="stat-value"><span id="s-wpm">0</span><span class="stat-unit">wpm</span></div></div>
+      <div class="card stat"><div class="stat-label">Time saved vs typing</div><div class="stat-value" id="s-saved">0</div></div>
+    </div>
+    <h2 class="row-head"><span>Last 7 days</span><span class="chip" id="s-streak" hidden></span></h2>
+    <div class="card"><div class="week" id="week"></div></div>
+    <h2>Recent dictations</h2>
+    <div class="card"><ul class="list selectable" id="recent"></ul></div>
+  </section>
+
+  <!-- DICTIONARY -->
+  <section class="page" id="page-dictionary">
+    <h1>Dictionary</h1>
+    <p class="lede">Teach HushType your names, products and words it gets wrong.</p>
+    <div class="grid2">
+      <div>
+        <h2>Words</h2>
+        <div class="card">
+          <div class="words" id="words"></div>
+          <form class="add-row" id="add-word">
+            <input type="text" id="new-word" placeholder="Add a name or term" autocomplete="off">
+            <button class="primary" type="submit">Add</button>
+          </form>
+        </div>
+      </div>
+      <div>
+        <h2>Corrections</h2>
+        <div class="card">
+          <div id="fixes"></div>
+          <form class="add-row" id="add-fix">
+            <input type="text" id="fix-from" placeholder="It types" autocomplete="off">
+            <input type="text" id="fix-to" placeholder="You meant" autocomplete="off">
+            <button class="primary" type="submit">Add</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div class="tip">
+      <div><b>By voice:</b> say <span class="say">“Add Vercel to the dictionary, spelled V E R C E L.”</span>
+      After a wrong dictation, use <b>Fix a word in the last dictation</b> in the menu bar. Words are also
+      learned when you correct a name right after it is pasted.</div>
+    </div>
+  </section>
+
+  <!-- STYLE -->
+  <section class="page" id="page-style">
+    <h1>Style</h1>
+    <p class="lede">How your dictation reads in each kind of app. Works without any AI model.</p>
+    <div class="card" id="styles"></div>
+    <div class="tip"><div><b>Formal</b> keeps capitals and punctuation. <b>Casual</b> drops the final period, like a text message.
+      <b>Very casual</b> also starts sentences in lowercase. Names keep their capitals.</div></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="page" id="page-settings">
+    <h1>Settings</h1>
+    <p class="lede">Changes apply immediately.</p>
+    <h2>General</h2>
+    <div class="card">
+      <div class="setting"><div><div class="setting-title">Hotkey</div><div class="setting-help">Hold it to dictate, double tap for hands free.</div></div><select id="hotkey"></select></div>
+      <div class="setting"><div><div class="setting-title">Language</div><div class="setting-help">Auto detect works for mixed speech; pick one for the best accuracy.</div></div><select id="language"></select></div>
+      <div class="setting" data-toggle="autostart"><div><div class="setting-title">Start at login</div></div></div>
+      <div class="setting" data-toggle="sound_cues"><div><div class="setting-title">Sounds</div><div class="setting-help">A soft sound when recording starts and stops.</div></div></div>
+      <div class="setting" data-toggle="show_overlay"><div><div class="setting-title">Status bubble</div><div class="setting-help">Shows Recording and Transcribing at the top of the screen.</div></div></div>
+    </div>
+    <h2>Speech</h2>
+    <div class="card">
+      <div class="setting" data-toggle="fast_mode"><div><div class="setting-title">Fast mode</div><div class="setting-help">A smaller model: quicker, best for English.</div></div></div>
+      <div class="setting" data-toggle="translate"><div><div class="setting-title">Translate to English</div><div class="setting-help">Speak any language, English is typed.</div></div></div>
+      <div class="setting" data-toggle="cleanup"><div><div class="setting-title">Remove filler words</div><div class="setting-help">Drops um, uh and repeated words.</div></div></div>
+    </div>
+    <h2>Smart features</h2>
+    <div class="card">
+      <div class="setting" data-toggle="context_awareness"><div><div class="setting-title">Spell names from the screen</div><div class="setting-help">Reads names near your cursor so they come out right. Never stored or sent.</div></div></div>
+      <div class="setting" data-toggle="learn_from_edits"><div><div class="setting-title">Learn from my edits</div><div class="setting-help">When you fix a name right after it is pasted, HushType remembers it.</div></div></div>
+      <div class="setting" data-toggle="self_corrections"><div><div class="setting-title">Fix self-corrections <span class="badge">Ollama</span></div><div class="setting-help">“Tuesday, no wait, Wednesday” becomes “Wednesday”.</div></div></div>
+      <div class="setting" data-toggle="command_mode"><div><div class="setting-title">Command Mode <span class="badge">Ollama</span></div><div class="setting-help">Select text and say “make this shorter”.</div></div></div>
+      <div class="setting" data-toggle="polish"><div><div class="setting-title">AI polish <span class="badge">Ollama</span></div><div class="setting-help">Rewrites every dictation more cleanly, in your style for that app.</div></div></div>
+      <div class="setting"><div class="status-line"><span class="dot" id="ollama-dot"></span><span id="ollama-text">Checking for Ollama…</span></div><button class="ghost" data-url="https://ollama.com">ollama.com</button></div>
+    </div>
+    <h2>Advanced</h2>
+    <div class="card">
+      <div class="setting"><div><div class="setting-title">Settings file</div><div class="setting-help">Voice command phrases, models, format profiles and every other option.</div></div><button id="open-file">Open</button></div>
+    </div>
+  </section>
+
+  <!-- GETTING STARTED -->
+  <section class="page" id="page-start">
+    <h1>Getting started</h1>
+    <p class="lede">Four quick steps, then you can dictate anywhere.</p>
+    <div class="card steps">
+      <div class="step" id="step-perms"><div class="step-num"></div><div class="step-body">
+        <div class="step-title">Allow three permissions</div>
+        <div class="setting-help">HushType needs these to hear you, notice the hotkey and type for you. Everything stays on this Mac.</div>
+        <div id="perms"></div>
+      </div></div>
+      <div class="step"><div class="step-num"></div><div class="step-body">
+        <div class="step-title">Choose your hotkey and language</div>
+        <div class="perm"><span class="perm-name">Hotkey</span><select id="hotkey2"></select></div>
+        <div class="perm"><span class="perm-name">Language</span><select id="language2"></select></div>
+      </div></div>
+      <div class="step" id="step-try"><div class="step-num"></div><div class="step-body">
+        <div class="step-title">Try it</div>
+        <div class="setting-help">Click in the box, hold <kbd id="try-key">Right Option</kbd>, say <span class="say">“Hello, this is my first dictation.”</span> and let go.</div>
+        <textarea id="try" placeholder="Your words appear here"></textarea>
+      </div></div>
+      <div class="step" id="step-ai"><div class="step-num"></div><div class="step-body">
+        <div class="step-title">Optional: the AI features</div>
+        <div class="setting-help">Install Ollama to fix self-corrections, edit selected text by voice and polish your writing. All of it runs on this Mac.</div>
+        <div class="perm"><span class="dot" id="ollama-dot2"></span><span id="ollama-text2">Checking…</span><button class="ghost" id="get-ollama" data-url="https://ollama.com">Get Ollama</button></div>
+      </div></div>
+    </div>
+    <h2>Things to say</h2>
+    <div class="card pad">
+      <div class="commands">
+        <span class="say">“…and send”</span><span>Types it and presses Enter</span>
+        <span class="say">“Tuesday, no wait, Wednesday”</span><span>Keeps only the correction</span>
+        <span class="say">“Make this shorter”</span><span>With text selected: rewrites it</span>
+        <span class="say">“Add Vercel to the dictionary”</span><span>Teaches a word</span>
+        <span class="say">“…format it for Gmail”</span><span>Rewrites as an email, copied to the clipboard</span>
+        <span class="say">“…save this”</span><span>Keeps it for later instead of typing</span>
+        <span class="say">“Paste saved the pricing reply”</span><span>Finds a saved recording and types it</span>
+        <span class="say">“Note to self …”</span><span>Keeps a note</span>
+      </div>
+    </div>
+    <div style="margin-top:18px; text-align:right"><button class="primary" id="finish">I'm ready</button></div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const post = (msg) => {
+    try { window.webkit.messageHandlers.hushtype.postMessage(JSON.stringify(msg)); }
+    catch (e) { /* opened outside the app */ }
+  };
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;  // data is only ever set as plain text
+    return e;
+  };
+  let state = null;
+
+  const CATEGORY = {
+    personal: ["Personal messages", "WhatsApp, Messages, Telegram"],
+    work: ["Work chat", "Slack, Teams, Discord"],
+    email: ["Email", "Mail, Gmail, Outlook"],
+    code: ["Code and terminal", "VS Code, Cursor, Terminal"],
+    other: ["Everything else", "Notes, documents, browsers"],
+  };
+  const STYLES = [["formal", "Formal"], ["casual", "Casual"], ["very_casual", "Very casual"]];
+  const SAMPLE = {
+    formal: "Sounds good. See you at 5.",
+    casual: "Sounds good. See you at 5",
+    very_casual: "sounds good. see you at 5",
+  };
+
+  function toast(text) {
+    const t = $("toast"); t.textContent = text; t.classList.add("show");
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+
+  function navigate(page) {
+    document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
+    document.querySelectorAll(".nav-item").forEach((n) => n.classList.toggle("active", n.dataset.page === page));
+    $("page-" + page) && document.querySelector("main").scrollTo(0, 0);
+  }
+  document.querySelectorAll(".nav-item").forEach((n) => n.addEventListener("click", () => {
+    navigate(n.dataset.page); post({ action: "refresh" });
+  }));
+
+  function fmt(n) { return n.toLocaleString(); }
+  function saved(min) { return min < 60 ? min + " min" : (min / 60).toFixed(min < 600 ? 1 : 0) + " h"; }
+  function when(ts) {
+    const d = new Date(ts); if (isNaN(d)) return "";
+    const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
+    const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    if (d.toDateString() === today.toDateString()) return time;
+    if (d.toDateString() === y.toDateString()) return "Yesterday";
+    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+  }
+
+  function renderHome() {
+    const s = state.stats;
+    $("s-week").textContent = fmt(s.week_words);
+    $("s-total").textContent = fmt(s.total_words);
+    $("s-wpm").textContent = s.wpm;
+    $("s-saved").textContent = saved(s.minutes_saved);
+    $("home-lede").textContent = "Hold " + state.hotkey_label + " anywhere, speak, and let go.";
+    const streak = $("s-streak");
+    streak.hidden = s.streak_days < 2;
+    streak.textContent = s.streak_days + " day streak";
+    const week = $("week"); week.replaceChildren();
+    const max = Math.max(1, ...s.week.map((d) => d.words));
+    s.week.forEach((d) => {
+      const col = el("div", "bar-col"), track = el("div", "bar-track");
+      const bar = el("div", "bar" + (d.words ? "" : " zero"));
+      bar.style.height = Math.max(2, (d.words / max) * 100) + "%";
+      bar.title = d.words + " words";
+      track.append(bar); col.append(track);
+      col.append(el("div", "bar-day", new Date(d.day + "T12:00").toLocaleDateString([], { weekday: "short" })));
+      week.append(col);
+    });
+    const list = $("recent"); list.replaceChildren();
+    if (!state.recent.length) {
+      list.append(el("li", "empty", "Your dictations will show up here."));
+      return;
+    }
+    state.recent.forEach((r) => {
+      const li = el("li"), what = el("div", "what");
+      const m = r.text.match(/^\[([A-Za-z]+)\] /);
+      if (m) { what.append(el("span", "tag", m[1] === "NOTE" ? "note" : m[1])); }
+      what.append(document.createTextNode(m ? r.text.slice(m[0].length) : r.text));
+      const copy = el("button", "ghost", "Copy");
+      copy.addEventListener("click", () => { post({ action: "copy", text: m ? r.text.slice(m[0].length) : r.text }); toast("Copied"); });
+      li.append(el("div", "when", when(r.ts)), what, copy);
+      list.append(li);
+    });
+  }
+
+  function renderDictionary() {
+    const words = $("words"); words.replaceChildren();
+    if (!state.dictionary.length) words.append(el("div", "setting-help", "No words yet."));
+    state.dictionary.forEach((w, i) => {
+      const chip = el("span", "word", w), x = el("button", "", "×");
+      x.title = "Remove";
+      x.addEventListener("click", () => {
+        post({ action: "dictionary", words: state.dictionary.filter((_, j) => j !== i) });
+      });
+      chip.append(x); words.append(chip);
+    });
+    const fixes = $("fixes"); fixes.replaceChildren();
+    const entries = Object.entries(state.corrections);
+    if (!entries.length) fixes.append(el("div", "fix setting-help", "No corrections yet."));
+    entries.forEach(([from, to]) => {
+      const row = el("div", "fix");
+      const x = el("button", "ghost", "Remove");
+      x.addEventListener("click", () => {
+        const next = Object.assign({}, state.corrections); delete next[from];
+        post({ action: "corrections", corrections: next });
+      });
+      row.append(el("span", "from", from), el("span", "arrow", "→"), el("span", "to", to), x);
+      fixes.append(row);
+    });
+  }
+  $("add-word").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const w = $("new-word").value.trim(); if (!w) return;
+    if (!state.dictionary.some((d) => d.toLowerCase() === w.toLowerCase())) {
+      post({ action: "dictionary", words: state.dictionary.concat([w]) });
+    }
+    $("new-word").value = ""; toast("Added " + w);
+  });
+  $("add-fix").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const from = $("fix-from").value.trim(), to = $("fix-to").value.trim();
+    if (!from || !to) return;
+    const next = Object.assign({}, state.corrections); next[from.toLowerCase()] = to;
+    post({ action: "corrections", corrections: next });
+    $("fix-from").value = ""; $("fix-to").value = ""; toast("Saved");
+  });
+
+  function renderStyle() {
+    const box = $("styles"); box.replaceChildren();
+    Object.keys(CATEGORY).forEach((cat) => {
+      const row = el("div", "style-row"), name = el("div", "style-name");
+      name.append(el("div", "setting-title", CATEGORY[cat][0]), el("div", "style-apps", CATEGORY[cat][1]));
+      const seg = el("div", "segmented"), current = state.styles[cat] || "formal";
+      STYLES.forEach(([key, label]) => {
+        const b = el("button", key === current ? "on" : "", label);
+        b.addEventListener("click", () => {
+          const next = Object.assign({}, state.styles); next[cat] = key;
+          post({ action: "style", styles: next });
+        });
+        seg.append(b);
+      });
+      row.append(name, seg, el("div", "preview", SAMPLE[current]));
+      box.append(row);
+    });
+  }
+
+  function fillSelect(sel, items, value) {
+    sel.replaceChildren();
+    items.forEach(([v, label]) => { const o = el("option", "", label); o.value = v; sel.append(o); });
+    sel.value = value;
+  }
+  function renderSettings() {
+    const hk = state.hotkeys.map((h) => [h.key, h.label]);
+    const lang = state.languages.map((l) => [l.code, l.name]);
+    fillSelect($("hotkey"), hk, state.settings.hotkey);
+    fillSelect($("hotkey2"), hk, state.settings.hotkey);
+    fillSelect($("language"), lang, state.settings.language);
+    fillSelect($("language2"), lang, state.settings.language);
+    $("try-key").textContent = state.hotkey_label;
+    document.querySelectorAll("[data-toggle]").forEach((row) => {
+      const key = row.dataset.toggle;
+      let sw = row.querySelector(".switch");
+      if (!sw) {
+        sw = el("label", "switch");
+        const input = el("input"); input.type = "checkbox";
+        input.addEventListener("change", () => post({ action: "set", key: key, value: input.checked }));
+        sw.append(input, el("span", "slider")); row.append(sw);
+      }
+      sw.querySelector("input").checked = key === "autostart" ? state.autostart : !!state.settings[key];
+    });
+  }
+  ["hotkey", "hotkey2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "hotkey", value: e.target.value })));
+  ["language", "language2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "language", value: e.target.value })));
+  $("open-file").addEventListener("click", () => post({ action: "settings_file" }));
+  document.querySelectorAll("[data-url]").forEach((b) => b.addEventListener("click", () => post({ action: "open_url", url: b.dataset.url })));
+  $("finish").addEventListener("click", () => { post({ action: "onboarded" }); navigate("home"); });
+  $("try").addEventListener("input", () => $("step-try").classList.toggle("done", $("try").value.trim().length > 0));
+
+  const PERMS = [["microphone", "Microphone"], ["input_monitoring", "Input Monitoring"], ["accessibility", "Accessibility"]];
+  function renderChecks(c) {
+    const box = $("perms"); box.replaceChildren();
+    let all = true;
+    PERMS.forEach(([key, label]) => {
+      const ok = !!c.permissions[key]; all = all && ok;
+      const row = el("div", "perm");
+      row.append(el("span", "dot" + (ok ? " ok" : "")), el("span", "perm-name", label));
+      if (ok) row.append(el("span", "setting-help", "Allowed"));
+      else {
+        const b = el("button", "", "Open System Settings");
+        b.addEventListener("click", () => post({ action: "permission", key: key }));
+        row.append(b);
+      }
+      box.append(row);
+    });
+    $("step-perms").classList.toggle("done", all);
+    [["ollama-dot", "ollama-text"], ["ollama-dot2", "ollama-text2"]].forEach(([d, t]) => {
+      $(d).classList.toggle("ok", c.ollama);
+      $(t).textContent = c.ollama ? "Ollama is running. AI features are available."
+                                  : "Ollama is not running. Features marked Ollama need it.";
+    });
+    $("step-ai").classList.toggle("done", c.ollama);
+    $("get-ollama").hidden = c.ollama;
+  }
+
+  window.hushtype = {
+    receive(msg) {
+      if (msg.type === "navigate") navigate(msg.page);
+      else if (msg.type === "state") {
+        state = msg.state;
+        $("version").textContent = state.version ? "Version " + state.version : "";
+        renderHome(); renderDictionary(); renderStyle(); renderSettings();
+      } else if (msg.type === "checks") renderChecks(msg);
+    },
+  };
+  // permissions change while the user is in System Settings
+  window.addEventListener("focus", () => post({ action: "refresh" }));
+  setInterval(() => {
+    if ($("page-start").classList.contains("active")) post({ action: "refresh" });
+  }, 3000);
+  navigate("home");
+  post({ action: "ready" });
+})();
+</script>
+</body>
+</html>

@@ -98,13 +98,21 @@ DEFAULTS = {
     "sync_enabled": False,  # optional Supabase sync, see README
     "dashboard_url": "",
     "classify_timeout_sec": 6,
-    # app-name/bundle-id substring -> tone (applied only when AI polish is on)
-    "app_tones": {
-        "whatsapp": "casual", "slack": "casual", "discord": "casual",
-        "telegram": "casual",
-        "mail": "professional", "gmail": "professional", "outlook": "professional",
-        "code": "technical", "cursor": "technical", "iterm": "technical",
+    # writing style per kind of app (see style.py): formal, casual or
+    # very_casual. Apps are matched by name, bundle id or window title.
+    "styles": {"personal": "casual", "work": "casual", "email": "formal",
+               "code": "formal", "other": "formal"},
+    "app_categories": {
+        "email": ["mail", "gmail", "outlook", "superhuman", "spark"],
+        "personal": ["whatsapp", "telegram", "messages", "signal",
+                     "messenger", "instagram"],
+        "work": ["slack", "teams", "discord", "google chat", "zoom"],
+        "code": ["code", "cursor", "xcode", "iterm", "terminal", "warp",
+                 "ghostty", "zed"],
     },
+    # learn names you fix by hand after a dictation is pasted
+    "learn_from_edits": True,
+    "onboarded": False,
 }
 
 

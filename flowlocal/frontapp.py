@@ -1,4 +1,4 @@
-"""Frontmost-app detection and app-aware tone selection for AI polish."""
+"""Frontmost-app detection, and the AI polish instruction for each tone."""
 from AppKit import NSWorkspace
 
 TONE_PROMPTS = {
@@ -15,10 +15,3 @@ def frontmost_app() -> str:
         return ""
     return f"{app.localizedName() or ''} {app.bundleIdentifier() or ''}".lower()
 
-
-def tone_for(app_str: str, app_tones: dict[str, str]) -> str | None:
-    """Match the frontmost app against the configured app->tone map."""
-    for key, tone in app_tones.items():
-        if key.lower() in app_str:
-            return TONE_PROMPTS.get(tone)
-    return None

@@ -43,6 +43,7 @@ class Run:
         self.snippets = tmp_path / "snippets"
         monkeypatch.setattr(appmod, "HISTORY_PATH", self.history)
         monkeypatch.setattr(appmod, "SNIPPETS_DIR", self.snippets)
+        monkeypatch.setattr(appmod, "STATS_PATH", tmp_path / "stats.json")
         monkeypatch.setattr(appmod, "paste_text", lambda t, d: self.pasted.append(t))
         monkeypatch.setattr(appmod, "set_clipboard", self.copied.append)
         monkeypatch.setattr(paster, "set_clipboard", self.copied.append)
