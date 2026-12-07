@@ -13,7 +13,7 @@ from PyObjCTools import AppHelper
 
 from flowlocal import (autostart, chooser, context, dictsync, edits, focus,
                        guards, history, notes, permissions, recordings,
-                       secrets, snippets, sync)
+                       secrets, snippets, sync, vocab)
 from flowlocal.classify import classify
 from flowlocal.board import PermissionBoard
 from flowlocal.cleanup import apply_corrections, clean, parse_corrections
@@ -416,6 +416,13 @@ class FlowLocalApp(rumps.App):
                 _log(f"dropped a {len(text)}-char transcript as a likely "
                      f"hallucination (rms {guards.rms(audio):.5f})")
                 text = ""
+                return
+            # "add Vercel to the dictionary, spelled V E R C E L": an action.
+            # Checked on the raw transcript: cleanup would merge letters.
+            added = vocab.extract_add_word(text)
+            if added is not None:
+                text, saved = "", True
+                notice = self._add_to_dictionary(*added)
                 return
             if self.cfg["self_corrections"] and edits.has_self_correction(text):
                 # before cleanup, which removes "I mean"
@@ -920,14 +927,23 @@ class FlowLocalApp(rumps.App):
         save_config(self.cfg)
         if not all(context.is_common(w.strip(".,'")) for w in right.split()):
             # a name or term: Whisper should also expect to hear it
-            path = Path(self.cfg["dictionary_path"])
-            terms = guards.dictionary_terms(str(path))
-            if right.lower() not in (t.lower() for t in terms):
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text("\n".join(terms + [right]) + "\n")
+            vocab.add_word(Path(self.cfg["dictionary_path"]), right)
         _log("learned a correction")
         last = history.last_text(HISTORY_PATH)
         return apply_corrections(last, corrections) if last else None
+
+    def _add_to_dictionary(self, word: str, heard: str | None) -> str:
+        """Voice command: add a word, and learn how Whisper misheard it."""
+        added = vocab.add_word(Path(self.cfg["dictionary_path"]), word)
+        if heard:
+            corrections = dict(self.cfg["corrections"])
+            corrections[heard.lower()] = word
+            self.cfg["corrections"] = corrections
+            save_config(self.cfg)
+        _log(f"dictionary word {'added' if added else 'already present'}"
+             f"{', with a correction' if heard else ''}")
+        return (f"Added \"{word}\" to your dictionary" if added
+                else f"\"{word}\" is already in your dictionary")
 
     def _open_snippets(self, _):
         SNIPPETS_DIR.mkdir(parents=True, exist_ok=True)

@@ -93,6 +93,26 @@ def extract_terms(text: str, limit: int = MAX_TERMS) -> list[str]:
     return terms
 
 
+_SOUNDEX = {c: d for d, letters in enumerate(
+    ["aeiouyhw", "bfpv", "cgjkqsxz", "dt", "l", "mn", "r"]) for c in letters}
+
+
+def soundex(word: str) -> str:
+    """American Soundex: words that sound alike share a code (Vercel,
+    Versaul and Versal are all V624)."""
+    w = re.sub(r"[^a-z]", "", word.lower())
+    if not w:
+        return ""
+    code, last = w[0].upper(), _SOUNDEX.get(w[0])
+    for c in w[1:]:
+        d = _SOUNDEX.get(c)
+        if d and d != last:
+            code += str(d)
+        if c not in "hw":
+            last = d
+    return (code + "000")[:4]
+
+
 def snap(text: str, terms: list[str]) -> str:
     """Replace near misses of known terms with the term's exact spelling.
 
@@ -100,7 +120,8 @@ def snap(text: str, terms: list[str]) -> str:
     only when it spells the term exactly once spaces, hyphens and case are
     ignored ("flow local" -> "flowlocal"), or when it is a single word that
     is not ordinary English and is nearly identical ("superbase" ->
-    "Supabase"). Ordinary words are never changed into something else.
+    "Supabase") or sounds the same ("Versaul" -> "Vercel"). Ordinary words
+    are never changed into something else.
     """
     targets = {}
     for term in terms:
@@ -126,6 +147,13 @@ def snap(text: str, terms: list[str]) -> str:
                 close = difflib.get_close_matches(k, targets, n=1, cutoff=0.8)
                 if close and abs(len(close[0]) - len(k)) <= 2:
                     term = targets[close[0]]
+                else:  # sounds the same and is spelled similarly
+                    code = soundex(k)
+                    alike = [t for t in targets if soundex(t) == code
+                             and abs(len(t) - len(k)) <= 2
+                             and difflib.SequenceMatcher(None, k, t).ratio() >= 0.6]
+                    if len(alike) == 1:
+                        term = targets[alike[0]]
             if term is not None:
                 if n == 1 and term.lower() == spoken.lower() \
                         and is_common(spoken):

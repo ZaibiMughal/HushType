@@ -271,3 +271,24 @@ def test_learning_a_name_also_adds_it_to_the_dictionary(run, monkeypatch, tmp_pa
     run.app.learn_correction("hush tie", "HushType")
     run.app.learn_correction("hash type", "HushType")
     assert path.read_text() == "Supabase\nHushType\n"
+
+
+def test_add_to_dictionary_by_voice_is_an_action(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    path = tmp_path / "dictionary.txt"
+    run.app.cfg["dictionary_path"] = str(path)
+    run.say("Adversal to the dictionary, it is spelled V-E-R-C-E-L.")
+    assert run.pasted == [] and run.history_texts() == []
+    assert path.read_text() == "Vercel\n"
+    assert run.app.cfg["corrections"]["versal"] == "Vercel"
+    assert run.notices == ['Added "Vercel" to your dictionary']
+    run.say("Deploy it on versal today.")
+    assert run.pasted == ["Deploy it on Vercel today."]
+
+
+def test_sound_alike_of_a_dictionary_word_is_fixed(run, tmp_path):
+    path = tmp_path / "dictionary.txt"
+    path.write_text("Vercel\nOllama\n")
+    run.app.cfg["dictionary_path"] = str(path)
+    run.say("Check the Olima logs on Versaul.")
+    assert run.pasted == ["Check the Ollama logs on Vercel."]

@@ -102,6 +102,7 @@ menu bar icon stops showing the busy state, hold Right Option and speak.
 | Start with **"paste saved"** and describe it | Finds a saved recording and pastes it |
 | **Select text**, then say "make this shorter" (or rewrite, translate, summarize, turn this into ...) | Command Mode: the selection is rewritten in place |
 | Say **"no wait"**, "sorry, I mean", "actually make that" or "scratch that" | Only the corrected version is kept |
+| Say **"add Vercel to the dictionary, spelled V E R C E L"** | Adds the word to your dictionary instead of typing anything. Spelling is optional; if Whisper heard the word wrong, that mistake is fixed from then on |
 
 A small pill at the top of the screen shows Recording and Transcribing, and
 the menu bar icon mirrors it.
@@ -122,7 +123,9 @@ the menu bar icon mirrors it.
   If you pick Fn, set System Settings, Keyboard, "Press 🌐 key to" to
   "Do Nothing" so macOS does not open its own emoji picker or dictation.
 - **Edit dictionary:** names and terms Whisper should spell your way, one per
-  line. Near misses are fixed too ("super base" becomes "Supabase").
+  line, or say "add <word> to the dictionary" and spell it. Near misses and
+  sound-alikes are fixed too ("super base" becomes "Supabase", "Versaul"
+  becomes "Vercel").
 - **Copy last dictation** and **Transcribe last recording again:** recovery
   when something went wrong.
 - **Fix a word in the last dictation…:** type the word that came out wrong
