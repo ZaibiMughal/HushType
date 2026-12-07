@@ -293,3 +293,31 @@ def test_sound_alike_of_a_dictionary_word_is_fixed(run, tmp_path):
     run.app.cfg["dictionary_path"] = str(path)
     run.say("Check the Olima logs on Versaul.")
     assert run.pasted == ["Check the Ollama logs on Vercel."]
+
+
+def test_pasted_dictation_is_watched_for_edits(run, monkeypatch, tmp_path):
+    watched = []
+    monkeypatch.setattr(appmod.learn, "EditWatch",
+                        lambda element, pasted, on_learn: watched.append(
+                            (element, pasted, on_learn)) or type(
+                            "W", (), {"stop": lambda self: None})())
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    run.app._target_focus = appmod.focus.Focus(pid=1, element="FIELD")
+    run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
+    run.say("Deploy it on Versaul.")
+    [(element, pasted, on_learn)] = watched
+    assert element == "FIELD" and pasted == "Deploy it on Versaul."
+    on_learn("Versaul", "Vercel")  # what the watch reports after your edit
+    assert run.app.cfg["corrections"]["versaul"] == "Vercel"
+    assert (tmp_path / "dictionary.txt").read_text() == "Vercel\n"
+    run.say("Ship it on Versaul.")
+    assert run.pasted[-1] == "Ship it on Vercel."
+
+
+def test_edits_are_not_watched_when_turned_off(run, monkeypatch):
+    monkeypatch.setattr(appmod.learn, "EditWatch",
+                        lambda *a: (_ for _ in ()).throw(AssertionError("watched")))
+    run.app.cfg["learn_from_edits"] = False
+    run.app._target_focus = appmod.focus.Focus(pid=1, element="FIELD")
+    run.say("Hello there.")
+    assert run.pasted == ["Hello there."]

@@ -12,7 +12,7 @@ import rumps
 from PyObjCTools import AppHelper
 
 from flowlocal import (autostart, chooser, context, dictsync, edits, focus,
-                       guards, history, notes, permissions, recordings,
+                       guards, history, learn, notes, permissions, recordings,
                        secrets, snippets, stats, style, sync, vocab)
 from flowlocal.classify import classify
 from flowlocal.board import PermissionBoard
@@ -329,6 +329,9 @@ class FlowLocalApp(rumps.App):
         if self.recorder.last_start_retried:
             _log("audio helper failed or hung (device change?); restarted it")
         _log("recording started")
+        watch = getattr(self, "_edit_watch", None)
+        if watch is not None:
+            watch.stop()  # a new dictation: learn from what was seen so far
         self._next_target = Target(bool(self.cfg["context_awareness"]))
         self._set_icon(ICON_REC)
         self._overlay_show("●  Recording · Esc to cancel")
@@ -511,6 +514,7 @@ class FlowLocalApp(rumps.App):
                     return
                 paste_text(text, self.cfg["clipboard_restore_delay_sec"])
                 _log("pasted")
+                self._watch_edits(text)
             if action == "enter" and not moved:  # never submit somewhere else
                 time.sleep(0.25)  # let the paste land before submitting
                 press_enter()
@@ -535,6 +539,25 @@ class FlowLocalApp(rumps.App):
                 else:
                     self._overlay_hide()
                 self._set_icon(ICON_IDLE)
+
+    # -- learning from edits ------------------------------------------------
+    def _watch_edits(self, pasted: str) -> None:
+        element = getattr(self._target_focus, "element", None)
+        if not self.cfg["learn_from_edits"] or element is None:
+            return
+        old = getattr(self, "_edit_watch", None)
+        if old is not None:
+            old.stop()
+        self._edit_watch = learn.EditWatch(element, pasted, self._learned_from_edit)
+
+    def _learned_from_edit(self, wrong: str, right: str) -> None:
+        corrections = dict(self.cfg["corrections"])
+        corrections[wrong.lower()] = right
+        self.cfg["corrections"] = corrections
+        save_config(self.cfg)
+        vocab.add_word(Path(self.cfg["dictionary_path"]), right)
+        _log("learned a word from an edit")
+        _notify(f"Learned \"{right}\" from your edit.")
 
     # -- Command Mode --------------------------------------------------------
     def _edit_selection(self, selection: str, instruction: str) -> str | None:
