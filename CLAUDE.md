@@ -33,12 +33,12 @@ Dashboard (`dashboard/`): `npm run dev`, `npm run build`, `npm run lint`. It use
 
 `flowlocal/app.py` (`FlowLocalApp`, a `rumps` menu-bar app) is the orchestrator; most other modules are small, pure, and unit tested in isolation.
 
-**Threading model.** The hotkey is a listen-only Quartz `CGEventTap` on the main run loop (`hotkey.py`; pynput was abandoned because it crashes inside an app bundle). The press/release/double-tap state machine is pure logic in `tapstate.py`. Processing runs on a background thread; all UI changes (icon, overlay) must hop to the main thread via `AppHelper.callAfter`. `rumps.Timer` callbacks fire on the main loop, so they must spawn a thread before doing network work. A 10s watchdog re-arms the event tap, since macOS kills taps on permission changes.
+**Threading model.** The hotkey is a listen-only Quartz `CGEventTap` on the main run loop (`hotkey.py`; pynput was abandoned because it crashes inside an app bundle). The press/release/double-tap state machine is pure logic in `tapstate.py`. Recordings are queued to one job worker (`_job_loop`), so a new recording can start while the previous one is processed; each job carries a `Target` (app, focus, on-screen context captured at record start). Pipeline progress uses `_status`, which never covers a newer recording's overlay; all UI changes (icon, overlay) must hop to the main thread via `AppHelper.callAfter`. `rumps.Timer` callbacks fire on the main loop, so they must spawn a thread before doing network work. A 10s watchdog re-arms the event tap, since macOS kills taps on permission changes.
 
 **Dictation pipeline** (`FlowLocalApp._process`), in order:
 1. `guards`: drop too-short or silent audio, and drop known Whisper hallucinations ("thank you", etc.) on low-energy audio.
-2. `transcriber`: `mlx_whisper` with single-pass decoding and a dictionary-derived `initial_prompt` glossary. Model choice: accurate (`large-v3-turbo`), fast mode, or translate mode (`whisper-small`, because turbo cannot translate).
-3. `cleanup.clean` (rule-based filler removal), then `cleanup.apply_corrections` (deterministic mishearing map from `corrections` config).
+2. `transcriber`: `mlx_whisper` with single-pass decoding and an `initial_prompt` of screen hints (`context.py`: distinctive words from the focused window title and field, via Accessibility, never stored or logged) followed by the dictionary glossary (last, because Whisper keeps only the last ~220 prompt tokens). Model choice: accurate (`large-v3-turbo`), fast mode, or translate mode (`whisper-small`, because turbo cannot translate).
+3. `edits.fix_self_corrections` ("no wait", only when a correction phrase was spoken; the LLM answer is used only if it adds no words), `cleanup.clean` (rule-based filler removal), `cleanup.apply_corrections` (`corrections` map), then `context.snap` (near misses of screen and dictionary terms get their exact spelling). If an editable selection existed at record start and `edits.is_edit_instruction`, Command Mode rewrites the selection and pastes over it instead of routing.
 4. Routing, first match wins:
    - `snippets` recall ("paste saved <description>"): hybrid search (Ollama `nomic-embed-text` vectors cached in `snippets/index.json`, plus keyword overlap) over saved recordings. A confident match is pasted; otherwise `chooser.ask` (NSAlert on the main thread via `_on_main`) lists the top 3.
    - `snippets.extract_save` ("... Save this." / "... Save as <name>."): titled by `classify_model`, stored as a folder with `snippet.md` + `audio.wav` under `~/.flowlocal/snippets/`. Never pasted.
@@ -49,7 +49,7 @@ Dashboard (`dashboard/`): `npm run dev`, `npm run build`, `npm run lint`. It use
 
 **LLM roles** (all via Ollama at `localhost:11434`, shared `_post_json` in `polish.py`): `polish_model` and `classify_model` use `qwen2.5:1.5b` because they sit in the paste path; `format_model` uses `qwen2.5:3b` because formatting is off the paste path and needs fidelity. `polish` silently falls back to the input text on failure; `format_text` raises `FormatError` and the app copies the raw text instead. Prompt quality work (anti-fluff rules, no invented numbers, ticket templates) lives in `formatter._PROMPT` and the `format_profiles` prompts in `config.py`.
 
-**Config.** `config.DEFAULTS` is the single source of truth; `~/.flowlocal/config.json` is shallow-merged over it (a user-saved nested dict like `format_profiles` fully replaces the default one). Menu toggles write back via `save_config`.
+**Config.** The Settings window (`settings.py`) applies changes through `FlowLocalApp.set_option`, which keeps menu checkmarks in step. `config.DEFAULTS` is the single source of truth; `~/.flowlocal/config.json` is shallow-merged over it (a user-saved nested dict like `format_profiles` fully replaces the default one). Menu toggles write back via `save_config`.
 
 **Cloud sync** (optional; enabled when `~/.flowlocal/secrets.json` holds a Supabase URL and service_role key):
 - `sync.py`: offline-first JSONL outbox (`~/.flowlocal/outbox.jsonl`) flushed every 30s by `SyncWorker` to PostgREST. Network or 5xx errors stop the flush and preserve order; 4xx rows go to `outbox.dead.jsonl` so one bad row cannot wedge the queue. Tables: `dictations`, `notes`.
@@ -59,7 +59,7 @@ Dashboard (`dashboard/`): `npm run dev`, `npm run build`, `npm run lint`. It use
 
 ## Testing conventions
 
-Tests avoid real network and Ollama by injecting fakes: `sync.flush(..., post=...)`, `dictsync.sync_dictionary(..., req=...)`, and monkeypatching `polish._post_json`. Path-taking functions accept explicit paths so tests use `tmp_path` instead of `~/.flowlocal`. Formatter and cleanup changes are usually driven by real dictation phrasings, so add the exact phrasing as a test case.
+Tests avoid real network and Ollama by injecting fakes: `sync.flush(..., post=...)`, `dictsync.sync_dictionary(..., req=...)`, and monkeypatching `polish._post_json` (and `edits._post_json`, which the app flow tests fake by default so no test reaches Ollama). Path-taking functions accept explicit paths so tests use `tmp_path` instead of `~/.flowlocal`. Formatter and cleanup changes are usually driven by real dictation phrasings, so add the exact phrasing as a test case.
 
 ## Design docs
 
