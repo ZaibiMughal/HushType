@@ -20,8 +20,17 @@ word limit, and nothing you say leaves your computer.
 - **Keep talking.** Start the next recording while the last one is still
   being transcribed; they are pasted in order.
 - **Names spelled right.** HushType reads the names on your screen (the
-  window title and the text around your cursor), so a project name you can
-  see is a project name it spells correctly.
+  window title, the text around your cursor, and the visible page in
+  browsers and web apps), so a project name you can see is a project name
+  it spells correctly.
+- **Learns your words.** Teach a word by voice ("add Vercel to the
+  dictionary"), from the menu, or just by fixing a name right after it is
+  pasted: HushType notices and remembers it.
+- **Your style per app.** Formal in email, casual in chats, very casual if
+  you like, set once on the Style page. Works without any AI model.
+- **A real home.** The HushType window shows your words this week, speaking
+  speed and time saved, your recent dictations, your dictionary and every
+  setting. First launch opens a short Getting started guide.
 - **Self-corrections.** "Let's meet Tuesday, no wait, Wednesday" becomes
   "Let's meet Wednesday".
 - **Command Mode.** Select text, hold the hotkey and say "make this shorter",
@@ -49,6 +58,10 @@ word limit, and nothing you say leaves your computer.
   text near your cursor when you start a recording. That text stays in
   memory for that one dictation and is never saved, logged or sent anywhere.
   Turn it off in **Settings**, "Spell names from the screen".
+- "Learn from my edits" reads the field you dictated into for up to 30
+  seconds after pasting, only to spot a name you corrected. It counts key
+  presses (never which keys) so it only learns changes you typed. Stats keep
+  daily word counts only, never text.
 - Everything HushType stores is in `~/.flowlocal/` (settings, history, the
   last 5 recordings, saved recordings). The log at
   `~/Library/Logs/HushType.log` records timings and sizes, never your
@@ -109,8 +122,11 @@ the menu bar icon mirrors it.
 
 ### Menu
 
-- **Settings…:** a window with every common option, the smart features, your
-  dictionary and your corrections.
+- **Open HushType:** the HushType window. **Home** shows your stats and
+  recent dictations, **Dictionary** your words and corrections, **Style**
+  how text reads in each kind of app, **Settings** every common option.
+- **Settings…** opens the same window on Settings, and **Getting started**
+  shows the first-run guide again.
 - **Fast mode (smaller model):** much quicker, best for English. Turn it off
   for other languages and for names.
 - **Translate to English:** speak any language, English is pasted.
@@ -227,9 +243,9 @@ someone else wrote.
 
 ## Settings
 
-**Settings…** in the menu covers the common options and applies changes at
-once. Everything else is in `~/.flowlocal/config.json` (**Open advanced
-settings file** in Settings); restart HushType after editing it by hand.
+The **Settings** page of the HushType window covers the common options and
+applies changes at once. Everything else is in `~/.flowlocal/config.json`
+(Settings, Advanced, **Open**); restart HushType after editing it by hand.
 Useful keys:
 
 | Key | Default | What it does |
@@ -242,7 +258,9 @@ Useful keys:
 | `submit_phrases`, `notes_phrases`, `save_phrases`, `save_as_phrases`, `recall_phrases` | English phrases | Voice commands |
 | `signature_name` | `""` | Your name for the email sign off |
 | `format_profiles` | WhatsApp, Gmail, Notion, Linear, LinkedIn | Prompts and aliases for "format it for ..." |
-| `app_tones` | chat apps casual, mail professional, editors technical | Tone used by AI polish per app |
+| `styles` | chats casual, everything else formal | `formal`, `casual` or `very_casual` per category (Style page) |
+| `app_categories` | mail, chat, work and code apps | Which apps (name, bundle id or window title) count as `email`, `personal`, `work` or `code` |
+| `learn_from_edits` | `true` | Learn names you fix right after a dictation is pasted |
 | `polish_model`, `format_model`, `classify_model`, `embed_model` | Qwen 2.5 1.5b / 3b, nomic-embed-text | Ollama models |
 | `show_overlay`, `sound_cues` | `true` | The on screen pill and start/stop sounds |
 | `context_awareness` | `true` | Read names from the screen to spell them right |

@@ -116,15 +116,38 @@ Monitoring and Accessibility to HushType rather than to Python. The
 bundle points `PYTHONPATH` at the repo's `.venv` and runs the repo's code, so
 edits take effect on relaunch. The launcher rotates the log at 5 MB.
 `permissions.py` and `board.py` check permissions and show the permission
-window; `settings.py` is the Settings window, which applies each change
-through `FlowLocalApp.set_option`.
+window.
+
+## The HushType window
+
+`window.py` shows `resources/ui/index.html` in a WKWebView: Home (stats from
+`stats.py` and recent history), Dictionary, Style, Settings and Getting
+started. The page is local only (a strict Content Security Policy, and
+navigation limited to the file), sets all data as text, and talks to the
+app through one script message handler. `build_state` assembles everything
+the page shows; each message is validated and applied through
+`FlowLocalApp.set_option` or a small app method, then fresh state is sent
+back.
+
+## Style and learning
+
+`style.py` maps the target app (name, bundle id, window title) to a
+category and applies the chosen style by rules before pasting; the style
+also sets the AI polish tone. `learn.py` watches a pasted field for up to 30
+seconds and learns word-for-word swaps to names (similar spelling or the
+same Soundex code), only when the user typed during the watch
+(`hotkey.keystroke_count`). A learned misheard non-word becomes a
+correction; a real word only adds the name to the dictionary. `vocab.py`
+parses "add ... to the dictionary" voice commands.
 
 ## Screen context
 
 `context.capture` reads, through Accessibility, the focused window's title,
 the last 4000 characters of the focused field, and the selection when the
 field is editable. Electron apps are asked to expose their text with
-`AXManualAccessibility`. Words that are CamelCase, contain digits or
+`AXManualAccessibility`. When the focused field is short (a chat box or a
+browser), the visible page text is read from the window's `AXWebArea`
+within 800 nodes and half a second. Words that are CamelCase, contain digits or
 separators, or are not in the system word list (`/usr/share/dict/words`,
 with simple plural and tense forms) become hints. The text is held only by
 that dictation's `Target` and is never logged or stored.
