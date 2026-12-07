@@ -45,3 +45,25 @@ def test_snap_never_changes_ordinary_words():
 
 def test_snap_without_terms_is_a_no_op():
     assert context.snap("hello there", []) == "hello there"
+
+
+def test_page_text_is_read_within_its_budget(monkeypatch):
+    # a fake accessibility tree: window > group > web area > texts
+    tree = {
+        "win": ("AXWindow", None, ["group"]),
+        "group": ("AXGroup", None, ["area"]),
+        "area": ("AXWebArea", None, ["h", "p1", "p2"]),
+        "h": ("AXHeading", "Project Zentrix", []),
+        "p1": ("AXStaticText", "Deploy Kubrix on Vercel", []),
+        "p2": ("AXStaticText", "Check your email", []),
+    }
+
+    def attr(node, name):
+        role, value, kids = tree[node]
+        return {"AXRole": role, "AXValue": value, "AXChildren": kids}.get(name)
+    monkeypatch.setattr(context, "_attr", attr)
+    text = context._page_text("win")
+    assert text == "Project Zentrix\nDeploy Kubrix on Vercel\nCheck your email"
+    assert context.extract_terms(text) == ["Vercel", "Kubrix", "Zentrix"]
+    monkeypatch.setattr(context, "_PAGE_NODES", 2)
+    assert context._page_text("win") == ""  # budget spent before the page

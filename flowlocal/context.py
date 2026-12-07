@@ -49,11 +49,22 @@ def _key(s: str) -> str:
 _SUFFIXES = ("s", "es", "ed", "d", "ing", "er", "ers", "ly", "ies", "ied")
 
 
+# everyday words newer than the system word list
+_MODERN = frozenset("""
+email emails inbox clipboard hotkey hotkeys website websites webpage homepage
+online offline app apps login logout signup username password passwords
+dashboard dashboards chatbot smartphone laptop upload uploads download
+downloads wifi emoji emojis blog blogs podcast podcasts timestamp checkbox
+dropdown toolbar sidebar popup screenshot screenshots desktop internet
+startup startups workflow workflows feedback onboarding livestream selfie
+""".split())
+
+
 def is_common(word: str) -> bool:
     """True for an English word, including plurals and other simple forms,
     which the word list leaves out."""
     common, w = _common_words(), word.lower()
-    if w in common:
+    if w in common or w in _MODERN:
         return True
     for suffix in _SUFFIXES:
         if w.endswith(suffix) and len(w) - len(suffix) >= 3:
@@ -185,6 +196,33 @@ class Screen:
     selection: str = ""           # selected text, only in an editable field
 
 
+_PAGE_NODES = 800        # web pages: how many accessibility nodes to visit
+_PAGE_BUDGET_SEC = 0.5   # and for how long, at most
+
+
+def _page_text(window) -> str:
+    """Visible text of a web page or web app (browsers, Electron apps), read
+    from its accessibility tree within a small node and time budget."""
+    import time
+    deadline = time.monotonic() + _PAGE_BUDGET_SEC
+    stack, seen, parts, area = [window], 0, [], None
+    while stack and seen < _PAGE_NODES and time.monotonic() < deadline:
+        node = stack.pop()
+        seen += 1
+        role = _attr(node, "AXRole")
+        if area is None and role != "AXWebArea":
+            stack.extend(reversed(_attr(node, "AXChildren") or []))
+            continue
+        if role == "AXWebArea" and area is None:
+            area, stack, seen = node, [], 0  # only walk inside the page
+        if role in ("AXStaticText", "AXHeading", "AXLink"):
+            text = _attr(node, "AXValue") or _attr(node, "AXTitle")
+            if isinstance(text, str) and text.strip():
+                parts.append(text.strip())
+        stack.extend(reversed(_attr(node, "AXChildren") or []))
+    return "\n".join(parts)[-TAIL_CHARS:]
+
+
 def _read() -> tuple[str, str, str]:
     """(window title, focused field text, editable selection) of the
     frontmost app. Empty strings for anything unavailable."""
@@ -210,6 +248,9 @@ def _read() -> tuple[str, str, str]:
         value = _attr(element, "AXValue")
         if isinstance(value, str):
             field = value[-TAIL_CHARS:]
+    if len(field) < 200 and window is not None:
+        # a short chat box or search field: the page around it names things
+        field = (_page_text(window) + "\n" + field)[-TAIL_CHARS:]
         # a selection counts only where it can be typed over (not in a
         # terminal's scrollback, for example)
         err, settable = AX.AXUIElementIsAttributeSettable(
