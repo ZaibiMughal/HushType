@@ -20,6 +20,12 @@ DEFAULTS = {
     "format_model": "qwen2.5:3b",      # platform formatting: faithful, off-path
     "polish_timeout_sec": 6,
     "show_overlay": True,
+    # read names from the screen so Whisper spells them right (stays local)
+    "context_awareness": True,
+    # "Tuesday, no wait, Wednesday" -> "Wednesday" (uses Ollama when present)
+    "self_corrections": True,
+    # select text, then say what to do with it ("make this shorter")
+    "command_mode": True,
     "submit_phrases": ["and submit", "and send", "and press enter"],
     # large-v3-turbo cannot translate (distilled without the translate task),
     # so translate mode runs on whisper-small.

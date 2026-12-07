@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from flowlocal import app as appmod
-from flowlocal import config, paster, snippets
+from flowlocal import config, context, paster, snippets
 
 SPEECH = (np.random.default_rng(0).standard_normal(16000) * 0.1).astype(np.float32)
 QUIET = (np.random.default_rng(0).standard_normal(16000) * 0.002).astype(np.float32)
@@ -24,8 +24,9 @@ class FakeTranscriber:
     def __init__(self):
         self.text, self.calls = "", 0
 
-    def transcribe(self, audio):
+    def transcribe(self, audio, hints=()):
         self.calls += 1
+        self.hints = hints
         if isinstance(self.text, Exception):
             raise self.text
         return self.text
@@ -57,6 +58,8 @@ class Run:
             "emotion": "calm", "category": "task"})
         monkeypatch.setattr(appmod, "format_text",
                             lambda text, prompt, model, timeout: f"FORMATTED {text}")
+        self.llm = OSError("Ollama not running")  # what the local model answers
+        monkeypatch.setattr(appmod.edits, "_post_json", self._llm)
 
         a = appmod.FlowLocalApp.__new__(appmod.FlowLocalApp)
         a.cfg = copy.deepcopy(config.DEFAULTS)
@@ -70,6 +73,11 @@ class Run:
         a._set_icon = lambda path: None
         a._index_snippets = lambda: None  # no Ollama: keyword search only
         self.app = a
+
+    def _llm(self, url, payload, timeout):
+        if isinstance(self.llm, Exception):
+            raise self.llm
+        return {"response": self.llm}
 
     def _enter(self):
         self.enters += 1
@@ -166,3 +174,78 @@ def test_format_for_whatsapp_copies_the_rewrite(run):
     assert run.pasted == []
     assert run.copied and run.copied[0].startswith("FORMATTED Running ten minutes late")
     assert run.history_texts()[0].startswith("[whatsapp] FORMATTED")
+
+
+def test_screen_names_are_hints_and_fix_the_spelling(run):
+    run.app._screen = context.Screen(terms=("HushType", "flowlocal"))
+    run.say("Push the hush type fix to flow local.")
+    assert run.app.transcriber.hints == ("HushType", "flowlocal")
+    assert run.pasted == ["Push the HushType fix to flowlocal."]
+
+
+def test_spoken_self_correction_is_applied(run):
+    run.llm = "Let's meet on Wednesday at 3."
+    run.say("Let's meet on Tuesday, no wait, Wednesday at 3.")
+    assert run.pasted == ["Let's meet on Wednesday at 3."]
+
+
+def test_self_correction_left_alone_without_ollama(run):
+    run.say("Let's meet on Tuesday, no wait, Wednesday.")
+    assert run.pasted == ["Let's meet on Tuesday, no wait, Wednesday."]
+
+
+def test_command_mode_rewrites_the_selection(run):
+    run.app._screen = context.Screen(selection="We are going to be late today.")
+    run.llm = "Running late, sorry!"
+    run.say("Make this shorter and casual.")
+    assert run.pasted == ["Running late, sorry!"]
+    assert run.history_texts() == ["[edit] Running late, sorry!"]
+
+
+def test_command_mode_never_pastes_the_instruction_without_ollama(run):
+    run.app._screen = context.Screen(selection="Some text.")
+    run.say("Make this shorter.")
+    assert run.pasted == []
+    assert run.notices == ["Command Mode needs Ollama running"]
+
+
+def test_selected_text_with_plain_dictation_is_typed_over(run):
+    run.app._screen = context.Screen(selection="placeholder")
+    run.say("I will send the report tomorrow.")
+    assert run.pasted == ["I will send the report tomorrow."]
+
+
+def test_command_mode_can_be_turned_off(run):
+    run.app.cfg["command_mode"] = False
+    run.app._screen = context.Screen(selection="Some text.")
+    run.say("Make this shorter.")
+    assert run.pasted == ["Make this shorter."]
+
+
+class FakeRecorder:
+    last_start_retried = last_stop_hung = False
+
+    def start(self):
+        pass
+
+    def stop(self):
+        return SPEECH
+
+
+def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypatch):
+    monkeypatch.setattr(appmod, "frontmost_app", lambda: "TextEdit")
+    monkeypatch.setattr(appmod.context, "capture",
+                        lambda want_terms: context.Screen(terms=("HushType",)))
+    monkeypatch.setattr(appmod.recordings, "save", lambda audio, folder: None)
+    queued = []
+    a = run.app
+    a._model_ready, a._recording, a._busy = True, False, True  # still busy
+    a.enabled_item, a.recorder = Item(True), FakeRecorder()
+    a.cfg["sound_cues"] = False
+    a._jobs = type("Q", (), {"put": lambda self, job: queued.append(job)})()
+    a._start_recording()
+    assert a._recording  # not blocked by the transcription in progress
+    a._stop_recording(process=True)
+    [(audio, target)] = queued  # queued behind the current one, in order
+    assert target.app == "TextEdit"
+    assert target.screen().terms == ("HushType",)

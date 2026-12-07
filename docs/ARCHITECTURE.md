@@ -20,7 +20,11 @@ This is the part that is easy to get wrong.
 - **Microphone.** Runs in a helper process (`recorder.py`). CoreAudio can
   deadlock on device changes, and PortAudio reads the device list only once
   per process, so a hung or failing helper is killed and respawned.
-- **Processing.** Each dictation is processed on its own thread.
+- **Processing.** One job worker transcribes recordings in order. A new
+  recording can start while an earlier one is still processing; each job
+  carries its own `Target` (app, focus and on-screen context captured when
+  its recording started), and progress text never covers a newer
+  recording's overlay.
 - **UI.** AppKit is not thread safe. Every icon, overlay and notification
   change hops to the main thread with `AppHelper.callAfter`; `_on_main` does
   the same and waits for a result (used by the chooser dialog). `rumps.Timer`
@@ -39,12 +43,20 @@ This is the part that is easy to get wrong.
    silent, boost quiet audio to a normal level, and drop typical Whisper
    hallucinations ("thank you") on low energy audio.
 2. **Transcription** (`transcriber.py`): `mlx-whisper`, single pass
-   decoding, with the user's dictionary passed as `initial_prompt`. Models:
+   decoding. The `initial_prompt` holds distinctive words read from the
+   screen (`context.py`) followed by the user's dictionary, which goes last
+   because Whisper keeps only the last ~220 prompt tokens. Models:
    large-v3-turbo (accurate), whisper-small (fast mode, and translate,
    because turbo cannot translate).
-3. **Cleanup** (`cleanup.py`): rule based filler removal, then the user's
-   `corrections` map.
-4. **Routing**, first match wins:
+3. **Fixes:** spoken self-corrections ("no wait") are applied by the local
+   model only when a correction phrase was said, and only if the answer
+   kept to the speaker's words (`edits.py`). Then rule based filler removal
+   and the `corrections` map (`cleanup.py`), then `context.snap` gives near
+   misses of screen and dictionary terms their exact spelling.
+4. **Command Mode** (`edits.py`): if an editable selection existed when
+   recording started and the transcript is an editing instruction, the
+   selection is rewritten and pasted over itself.
+5. **Routing**, first match wins:
    - "paste saved ..." (`snippets.py`): hybrid search over saved recordings
      (Ollama embeddings cached in `snippets/index.json`, plus keyword
      overlap). A clear winner is pasted; otherwise `chooser.py` shows the
@@ -59,7 +71,7 @@ This is the part that is easy to get wrong.
      (`commands.py`), optional AI polish applies a tone for the frontmost app
      (`frontapp.py`), and the text is pasted (`paster.py`: clipboard plus
      simulated ⌘V, old clipboard restored afterwards), then Enter if asked.
-5. **Safety net:** history is written before pasting. If the focused field
+6. **Safety net:** history is written before pasting. If the focused field
    changed during transcription (`focus.py`) or anything fails, the text is
    put on the clipboard instead of being pasted somewhere unexpected.
 
@@ -104,7 +116,18 @@ Monitoring and Accessibility to HushType rather than to Python. The
 bundle points `PYTHONPATH` at the repo's `.venv` and runs the repo's code, so
 edits take effect on relaunch. The launcher rotates the log at 5 MB.
 `permissions.py` and `board.py` check permissions and show the permission
-window.
+window; `settings.py` is the Settings window, which applies each change
+through `FlowLocalApp.set_option`.
+
+## Screen context
+
+`context.capture` reads, through Accessibility, the focused window's title,
+the last 4000 characters of the focused field, and the selection when the
+field is editable. Electron apps are asked to expose their text with
+`AXManualAccessibility`. Words that are CamelCase, contain digits or
+separators, or are not in the system word list (`/usr/share/dict/words`,
+with simple plural and tense forms) become hints. The text is held only by
+that dictation's `Target` and is never logged or stored.
 
 ## Tests
 
