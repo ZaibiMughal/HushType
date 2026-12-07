@@ -45,3 +45,21 @@ def clean(text: str) -> str:
     text = re.sub(r"^\s*[,.]\s*", "", text)
     text = _SENTENCE_STARTS.sub(lambda m: m.group(1) + m.group(2).upper(), text)
     return text.strip()
+
+
+_SEPARATOR = re.compile(r"\s*(?:=>|->|→|=)\s*")
+
+
+def parse_corrections(text: str) -> dict[str, str]:
+    """Lines of "what it types = what you meant" ("->" works too). Blank or
+    malformed lines are skipped."""
+    out = {}
+    for line in text.splitlines():
+        parts = _SEPARATOR.split(line.strip(), maxsplit=1)
+        if len(parts) == 2 and parts[0] and parts[1]:
+            out[parts[0].lower()] = parts[1]
+    return out
+
+
+def format_corrections(corrections: dict[str, str]) -> str:
+    return "".join(f"{wrong} = {right}\n" for wrong, right in corrections.items())

@@ -108,8 +108,8 @@ the menu bar icon mirrors it.
 
 ### Menu
 
-- **Settings…:** a window with every common option, the smart features and
-  your dictionary.
+- **Settings…:** a window with every common option, the smart features, your
+  dictionary and your corrections.
 - **Fast mode (smaller model):** much quicker, best for English. Turn it off
   for other languages and for names.
 - **Translate to English:** speak any language, English is pasted.
@@ -125,6 +125,10 @@ the menu bar icon mirrors it.
   line. Near misses are fixed too ("super base" becomes "Supabase").
 - **Copy last dictation** and **Transcribe last recording again:** recovery
   when something went wrong.
+- **Fix a word in the last dictation…:** type the word that came out wrong
+  and what you meant. HushType fixes it in every dictation from then on (and
+  puts the fixed text on your clipboard), so it learns your accent and your
+  words over time.
 - **Open history** and **Open saved recordings.**
 - **Edit settings file:** every option, see [Settings](#settings).
 - **Start at login.**
@@ -231,7 +235,7 @@ Useful keys:
 | `hotkey` | `"alt_r"` | `alt_r`, `alt_l`, `cmd_r`, `ctrl_r` or `fn` |
 | `model` | `whisper-large-v3-turbo` | Main Whisper model (any MLX Whisper repo) |
 | `fast_model` | `whisper-small-mlx` | Used by Fast mode and Translate |
-| `corrections` | `{}` | Words Whisper keeps mishearing, e.g. `{"superbase": "Supabase"}` |
+| `corrections` | `{}` | Words Whisper keeps mishearing, e.g. `{"superbase": "Supabase"}`. Easier to edit in Settings, "Your words" |
 | `submit_phrases`, `notes_phrases`, `save_phrases`, `save_as_phrases`, `recall_phrases` | English phrases | Voice commands |
 | `signature_name` | `""` | Your name for the email sign off |
 | `format_profiles` | WhatsApp, Gmail, Notion, Linear, LinkedIn | Prompts and aliases for "format it for ..." |

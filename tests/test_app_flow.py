@@ -249,3 +249,25 @@ def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypa
     [(audio, target)] = queued  # queued behind the current one, in order
     assert target.app == "TextEdit"
     assert target.screen().terms == ("HushType",)
+
+
+def test_learning_a_correction_fixes_it_from_now_on(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
+    run.say("Let's have a vertical meeting tomorrow.")
+    fixed = run.app.learn_correction(" vertical ", "virtual")
+    assert fixed == "Let's have a virtual meeting tomorrow."
+    assert run.app.cfg["corrections"]["vertical"] == "virtual"
+    assert not (tmp_path / "dictionary.txt").exists()  # ordinary word
+    run.say("Join the vertical call.")
+    assert run.pasted[-1] == "Join the virtual call."
+
+
+def test_learning_a_name_also_adds_it_to_the_dictionary(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    path = tmp_path / "dictionary.txt"
+    path.write_text("Supabase\n")
+    run.app.cfg["dictionary_path"] = str(path)
+    run.app.learn_correction("hush tie", "HushType")
+    run.app.learn_correction("hash type", "HushType")
+    assert path.read_text() == "Supabase\nHushType\n"

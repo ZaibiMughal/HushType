@@ -13,10 +13,11 @@ from AppKit import (NSApp, NSBackingStoreBuffered, NSButton, NSFont, NSMakeRect,
 from PyObjCTools import AppHelper
 
 from flowlocal import autostart
+from flowlocal.cleanup import format_corrections, parse_corrections
 from flowlocal import hotkey as hotkeys
 from flowlocal.transcriber import MENU_LANGUAGES, language_name
 
-_W, _H, _PAD = 520, 760, 20
+_W, _H, _PAD = 520, 830, 20
 _ROW = 26
 
 # (option key, label, help text). Help text stays short: one line.
@@ -154,24 +155,25 @@ class SettingsWindow:
             self._checkboxes(section)
         self._ollama_label = self._note("Checking for Ollama…")
 
-        self._heading("Dictionary")
-        self._note("One word or name per line. HushType listens for these and "
-                   "spells them exactly like this.")
-        scroll = NSScrollView.alloc().initWithFrame_(NSMakeRect(0, 0, 0, 0))
-        scroll.setHasVerticalScroller_(True)
-        scroll.setBorderType_(1)  # line border
-        text = NSTextView.alloc().initWithFrame_(
-            NSMakeRect(0, 0, _W - 2 * _PAD, 110))
-        text.setRichText_(False)
-        text.setFont_(NSFont.monospacedSystemFontOfSize_weight_(12, 0))
-        text.setAutomaticQuoteSubstitutionEnabled_(False)
-        text.setAutomaticSpellingCorrectionEnabled_(False)
-        text.setAutomaticTextReplacementEnabled_(False)
-        scroll.setDocumentView_(text)
-        self._dictionary = text
-        self._place(scroll, 110)
+        self._heading("Your words")
+        col = (_W - 2 * _PAD - 16) / 2
+        right_x = _PAD + col + 16
+        top = self._y
+        for x, title, hint in [
+                (_PAD, "Dictionary", "Names and terms, one per line."),
+                (right_x, "Corrections", "what it types = what you meant")]:
+            self._y = top
+            label = NSTextField.labelWithString_(title)
+            label.setFont_(NSFont.systemFontOfSize_weight_(12, 0.3))
+            self._place(label, 16, x=x, width=col, gap=2)
+            self._note(hint, x=x).setFrameSize_((col, 15))
+        self._dictionary = self._text_box(_PAD, col)
+        self._y += 130 + 6
+        self._corrections = self._text_box(right_x, col)
+        self._note("Tip: after a wrong dictation, use \"Fix a word in the last "
+                   "dictation…\" in the menu.")
         save = NSButton.buttonWithTitle_target_action_(
-            "Save dictionary", self._actions, "saveDictionary:")
+            "Save words", self._actions, "saveDictionary:")
         save.setBezelStyle_(NSBezelStyleRounded)
         self._place(save, _ROW, width=150, gap=0)
         self._y += _ROW
@@ -179,6 +181,20 @@ class SettingsWindow:
             "Open advanced settings file", self._actions, "openAdvanced:")
         advanced.setBezelStyle_(NSBezelStyleRounded)
         self._place(advanced, _ROW, x=_W - _PAD - 230, width=230)
+
+    def _text_box(self, x: float, width: float) -> NSTextView:
+        scroll = NSScrollView.alloc().initWithFrame_(NSMakeRect(0, 0, 0, 0))
+        scroll.setHasVerticalScroller_(True)
+        scroll.setBorderType_(1)  # line border
+        text = NSTextView.alloc().initWithFrame_(NSMakeRect(0, 0, width, 130))
+        text.setRichText_(False)
+        text.setFont_(NSFont.monospacedSystemFontOfSize_weight_(12, 0))
+        text.setAutomaticQuoteSubstitutionEnabled_(False)
+        text.setAutomaticSpellingCorrectionEnabled_(False)
+        text.setAutomaticTextReplacementEnabled_(False)
+        scroll.setDocumentView_(text)
+        self._place(scroll, 130, x=x, width=width)
+        return text
 
     def _checkboxes(self, section: str):
         for key, title, help_text in _CHECKS[section]:
@@ -208,6 +224,7 @@ class SettingsWindow:
             self._language_codes.index(cfg["language"]))
         path = Path(cfg["dictionary_path"])
         self._dictionary.setString_(path.read_text() if path.exists() else "")
+        self._corrections.setString_(format_corrections(cfg["corrections"]))
         threading.Thread(target=self._check_ollama, daemon=True).start()
 
     def _check_ollama(self):
@@ -241,7 +258,9 @@ class SettingsWindow:
         path.parent.mkdir(parents=True, exist_ok=True)
         lines = [line.strip() for line in str(self._dictionary.string()).splitlines()]
         path.write_text("\n".join(line for line in lines if line) + "\n")
-        self.app.notify("Dictionary saved.")
+        self.app.set_option(
+            "corrections", parse_corrections(str(self._corrections.string())))
+        self.app.notify("Dictionary and corrections saved.")
 
     def open_advanced(self):
         self.app.open_settings_file()

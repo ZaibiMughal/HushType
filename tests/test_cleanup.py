@@ -51,3 +51,16 @@ def test_apply_corrections_whole_word_case_insensitive():
     assert apply_corrections("use the Superbase staging", m) == "use the Supabase staging"
     assert apply_corrections("add all EPS data", m) == "add all APIs data"
     assert apply_corrections("keepsake steps", m) == "keepsake steps"  # no partial hits
+
+
+def test_parse_corrections_accepts_common_separators():
+    from flowlocal.cleanup import parse_corrections
+    text = "vertical = virtual\nSuper Base -> Supabase\nhush type → HushType\n\nbroken line\n= nothing\n"
+    assert parse_corrections(text) == {
+        "vertical": "virtual", "super base": "Supabase", "hush type": "HushType"}
+
+
+def test_corrections_round_trip():
+    from flowlocal.cleanup import format_corrections, parse_corrections
+    m = {"vertical": "virtual", "eps": "APIs"}
+    assert parse_corrections(format_corrections(m)) == m

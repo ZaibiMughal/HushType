@@ -16,7 +16,7 @@ from flowlocal import (autostart, chooser, context, dictsync, edits, focus,
                        secrets, snippets, sync)
 from flowlocal.classify import classify
 from flowlocal.board import PermissionBoard
-from flowlocal.cleanup import apply_corrections, clean
+from flowlocal.cleanup import apply_corrections, clean, parse_corrections
 from flowlocal.commands import extract_command
 from flowlocal.formatter import FormatError, extract_format_target, format_text
 from flowlocal.frontapp import frontmost_app, tone_for
@@ -160,6 +160,8 @@ class FlowLocalApp(rumps.App):
             None,
             rumps.MenuItem("Edit dictionary", callback=self._open_dictionary),
             rumps.MenuItem("Copy last dictation", callback=self._copy_last),
+            rumps.MenuItem("Fix a word in the last dictation…",
+                           callback=self._fix_word),
             rumps.MenuItem("Transcribe last recording again",
                            callback=self._retry_last),
             rumps.MenuItem("Open history", callback=self._open_history),
@@ -881,6 +883,51 @@ class FlowLocalApp(rumps.App):
             return
         set_clipboard(text)
         self._overlay_notice(COPIED_NOTICE)
+
+    def _fix_word(self, _):
+        """Teach a correction from the last dictation: it is applied to every
+        dictation from now on."""
+        last = history.last_text(HISTORY_PATH) or ""
+        shown = last if len(last) <= 300 else last[:300] + "…"
+        wrong = rumps.Window(
+            f"Last dictation:\n\n{shown}\n\nWhich word or words came out wrong? "
+            "Type them exactly as they appear.",
+            "Fix a word", default_text="", ok="Next", cancel="Cancel",
+            dimensions=(320, 24)).run()
+        if not wrong.clicked or not wrong.text.strip():
+            return
+        right = rumps.Window(
+            f"What did you mean instead of \"{wrong.text.strip()}\"?",
+            "Fix a word", default_text="", ok="Save", cancel="Cancel",
+            dimensions=(320, 24)).run()
+        if not right.clicked or not right.text.strip():
+            return
+        fixed = self.learn_correction(wrong.text, right.text)
+        if fixed and fixed != last:
+            set_clipboard(fixed)
+            _notify("Learned. The fixed last dictation is on your clipboard.")
+        else:
+            _notify(f"Learned: \"{wrong.text.strip()}\" will become "
+                    f"\"{right.text.strip()}\".")
+
+    def learn_correction(self, wrong: str, right: str) -> str | None:
+        """Save a correction (and a new name to the dictionary) and return the
+        last dictation with it applied."""
+        wrong, right = " ".join(wrong.split()), " ".join(right.split())
+        corrections = dict(self.cfg["corrections"])
+        corrections.update(parse_corrections(f"{wrong} = {right}"))
+        self.cfg["corrections"] = corrections
+        save_config(self.cfg)
+        if not all(context.is_common(w.strip(".,'")) for w in right.split()):
+            # a name or term: Whisper should also expect to hear it
+            path = Path(self.cfg["dictionary_path"])
+            terms = guards.dictionary_terms(str(path))
+            if right.lower() not in (t.lower() for t in terms):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("\n".join(terms + [right]) + "\n")
+        _log("learned a correction")
+        last = history.last_text(HISTORY_PATH)
+        return apply_corrections(last, corrections) if last else None
 
     def _open_snippets(self, _):
         SNIPPETS_DIR.mkdir(parents=True, exist_ok=True)

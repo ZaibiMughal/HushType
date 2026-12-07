@@ -49,7 +49,7 @@ def _key(s: str) -> str:
 _SUFFIXES = ("s", "es", "ed", "d", "ing", "er", "ers", "ly", "ies", "ied")
 
 
-def _is_common(word: str) -> bool:
+def is_common(word: str) -> bool:
     """True for an English word, including plurals and other simple forms,
     which the word list leaves out."""
     common, w = _common_words(), word.lower()
@@ -71,12 +71,12 @@ def _distinctive(token: str) -> bool:
     if any(c.isdigit() for c in token):
         return any(c.isalpha() for c in token)
     if "_" in token or "-" in token:
-        return not all(_is_common(p) for p in re.split(r"[_-]", token) if p)
+        return not all(is_common(p) for p in re.split(r"[_-]", token) if p)
     if any(c.isupper() for c in token[1:]) and not token.isupper():
         return True  # CamelCase: HushType, GitHub, iPhone
     if token.isupper():
         return False  # acronyms (API, PR) are usually heard right
-    return not _is_common(token)
+    return not is_common(token)
 
 
 def extract_terms(text: str, limit: int = MAX_TERMS) -> list[str]:
@@ -122,13 +122,13 @@ def snap(text: str, terms: list[str]) -> str:
             k = _key(spoken)
             term = targets.get(k)
             if term is None and n == 1 and len(k) >= 5 \
-                    and not _is_common(spoken):
+                    and not is_common(spoken):
                 close = difflib.get_close_matches(k, targets, n=1, cutoff=0.8)
                 if close and abs(len(close[0]) - len(k)) <= 2:
                     term = targets[close[0]]
             if term is not None:
                 if n == 1 and term.lower() == spoken.lower() \
-                        and _is_common(spoken):
+                        and is_common(spoken):
                     term = None  # an ordinary word: keep the speaker's casing
             if term is not None:
                 match = (run, term)
