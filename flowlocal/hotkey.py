@@ -29,6 +29,15 @@ LABELS = {
 }
 
 
+_KEYSTROKES = [0]
+
+
+def keystroke_count() -> int:
+    """How many keys have been pressed since launch. Lets "learn from my
+    edits" tell your typing apart from changes made by someone else."""
+    return _KEYSTROKES[0]
+
+
 class HotkeyListener:
     """Emits "start" / "stop_process" / "stop_discard" via on_action."""
 
@@ -64,6 +73,7 @@ class HotkeyListener:
                     self._down = False
                     self._emit(self._state.release(time.monotonic()))
         elif type_ == Quartz.kCGEventKeyDown:
+            _KEYSTROKES[0] += 1  # a count only; which keys is never kept
             keycode = Quartz.CGEventGetIntegerValueField(
                 event, Quartz.kCGKeyboardEventKeycode)
             if keycode == _ESC:

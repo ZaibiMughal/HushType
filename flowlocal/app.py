@@ -548,13 +548,18 @@ class FlowLocalApp(rumps.App):
         old = getattr(self, "_edit_watch", None)
         if old is not None:
             old.stop()
-        self._edit_watch = learn.EditWatch(element, pasted, self._learned_from_edit)
+        self._edit_watch = learn.EditWatch(element, pasted, self._learned_from_edit,
+                                           keystrokes=hotkeys.keystroke_count)
 
     def _learned_from_edit(self, wrong: str, right: str) -> None:
-        corrections = dict(self.cfg["corrections"])
-        corrections[wrong.lower()] = right
-        self.cfg["corrections"] = corrections
-        save_config(self.cfg)
+        if not context.is_common(wrong):
+            # a misheard non-word: safe to rewrite everywhere from now on
+            corrections = dict(self.cfg["corrections"])
+            corrections[wrong.lower()] = right
+            self.cfg["corrections"] = corrections
+            save_config(self.cfg)
+        # a real word ("versal") is never rewritten globally; the dictionary
+        # only makes Whisper expect the name
         vocab.add_word(Path(self.cfg["dictionary_path"]), right)
         _log("learned a word from an edit")
         _notify(f"Learned \"{right}\" from your edit.")

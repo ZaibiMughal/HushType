@@ -298,7 +298,7 @@ def test_sound_alike_of_a_dictionary_word_is_fixed(run, tmp_path):
 def test_pasted_dictation_is_watched_for_edits(run, monkeypatch, tmp_path):
     watched = []
     monkeypatch.setattr(appmod.learn, "EditWatch",
-                        lambda element, pasted, on_learn: watched.append(
+                        lambda element, pasted, on_learn, keystrokes: watched.append(
                             (element, pasted, on_learn)) or type(
                             "W", (), {"stop": lambda self: None})())
     monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
@@ -312,6 +312,14 @@ def test_pasted_dictation_is_watched_for_edits(run, monkeypatch, tmp_path):
     assert (tmp_path / "dictionary.txt").read_text() == "Vercel\n"
     run.say("Ship it on Versaul.")
     assert run.pasted[-1] == "Ship it on Vercel."
+
+
+def test_a_real_word_learned_from_an_edit_is_never_rewritten(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
+    run.app._learned_from_edit("versal", "Vercel")  # "versal" is an English word
+    assert "versal" not in run.app.cfg["corrections"]
+    assert (tmp_path / "dictionary.txt").read_text() == "Vercel\n"
 
 
 def test_edits_are_not_watched_when_turned_off(run, monkeypatch):
