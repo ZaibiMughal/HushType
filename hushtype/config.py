@@ -160,11 +160,16 @@ def save_config(cfg: dict) -> None:
 def migrate_legacy_dir(new: Path = CONFIG_DIR, old: Path = LEGACY_DIR) -> bool:
     """Move the pre-1.1 data folder to its new home, once.
 
-    Never overwrites: if the new folder already exists, or there is nothing
-    to move, it does nothing. Saved paths in config.json that pointed into the
+    Never overwrites: if the new folder already holds anything, or there is
+    nothing to move, it does nothing. An empty new folder is not data, so it
+    does not block the move. Saved paths in config.json that pointed into the
     old folder are rewritten to the new one. Returns True if it moved anything.
     """
-    if new.exists() or not old.is_dir():
+    if not old.is_dir():
+        return False
+    if new.is_dir() and not any(new.iterdir()):
+        new.rmdir()
+    if new.exists():
         return False
     new.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(old), str(new))
