@@ -115,7 +115,7 @@ menu bar icon stops showing the busy state, hold Right Option and speak.
 | Start with **"paste saved"** and describe it | Finds a saved recording and pastes it |
 | **Select text**, then say "make this shorter" (or rewrite, translate, summarize, turn this into ...) | Command Mode: the selection is rewritten in place |
 | Say **"no wait"**, "sorry, I mean", "actually make that" or "scratch that" | Only the corrected version is kept |
-| Say **"add Vercel to the dictionary, spelled V E R C E L"** | Adds the word to your dictionary instead of typing anything. Spelling is optional; if Whisper heard the word wrong, that mistake is fixed from then on |
+| Say **"add Vercel to the dictionary, spelled V E R C E L"** | Adds the word to your dictionary instead of typing anything. Spelling is optional; if Whisper heard the word wrong, that mistake is fixed from then on. Spelling first works too: "when I say versal, it is V E R C E L. Add it to the dictionary." |
 
 A small pill at the top of the screen shows Recording and Transcribing, and
 the menu bar icon mirrors it.

@@ -14,6 +14,15 @@ from flowlocal import vocab
     ("Add Vercel to the dictionary.", ("Vercel", None)),
     ("Add HushType to my dictionary.", ("HushType", None)),
     ("Add the word Priya to my dictionary.", ("Priya", None)),
+    # the spelling first, then "add it": real dictation
+    ("Whenever I say Versal, it is V E R C E L, not V E R S A L. "
+     "Please add it in the dictionary.", ("Vercel", "Versal")),
+    ("Supabase is spelled S-U-P-A-B-A-S-E. Add it to the dictionary.",
+     ("Supabase", None)),
+    ("When I say olima I mean O-L-L-A-M-A. Add that to my dictionary.",
+     ("Ollama", "olima")),
+    ("It's V E R C E L, not versal. Can you add this to the dictionary?",
+     ("Vercel", "versal")),
 ])
 def test_add_word_commands(text, expected):
     assert vocab.extract_add_word(text) == expected
@@ -26,6 +35,8 @@ def test_add_word_commands(text, expected):
     "Address the problem in the dictionary module.",
     "Add a new section to the dictionary page about verbs and nouns.",
     "The dictionary is great.",
+    "We should add it to the dictionary.",
+    "I spoke to Priya about the release. Please add it to the dictionary.",
 ])
 def test_ordinary_dictation_is_not_a_command(text):
     assert vocab.extract_add_word(text) is None
