@@ -64,8 +64,7 @@ class Run:
 
         a = appmod.FlowLocalApp.__new__(appmod.FlowLocalApp)
         a.cfg = copy.deepcopy(config.DEFAULTS)
-        a.cleanup_item, a.polish_item, a.sync_item = Item(True), Item(False), Item(False)
-        a.creds = None
+        a.cleanup_item, a.polish_item = Item(True), Item(False)
         a.transcriber = FakeTranscriber()
         a._target_focus, a._target_app, a._busy = None, "TextEdit", True
         a._overlay_show = lambda text: None

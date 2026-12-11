@@ -95,8 +95,6 @@ DEFAULTS = {
                       "most 3 hashtags, only if natural.",
         },
     },
-    "sync_enabled": False,  # optional Supabase sync, see README
-    "dashboard_url": "",
     "classify_timeout_sec": 6,
     # writing style per kind of app (see style.py): formal, casual or
     # very_casual. Apps are matched by name, bundle id or window title.

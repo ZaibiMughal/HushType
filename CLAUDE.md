@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A local macOS (Apple Silicon) dictation app, a free Wispr Flow alternative. Hold Right-Option, speak (any of Whisper's ~100 languages, auto detected or picked in the Language menu), release: the transcript is cleaned and pasted at the cursor. Transcription runs on-device with `mlx-whisper`; optional rewriting uses a local Ollama server. There is also a Next.js dashboard in `dashboard/` backed by Supabase.
+A local macOS (Apple Silicon) dictation app, a free Wispr Flow alternative. Hold Right-Option, speak (any of Whisper's ~100 languages, auto detected or picked in the Language menu), release: the transcript is cleaned and pasted at the cursor. Transcription runs on-device with `mlx-whisper`; optional rewriting uses a local Ollama server.
 
 Naming: the Python package is `flowlocal` and config lives in `~/.flowlocal/`, but the user-facing app name is **HushType** (bundle `/Applications/HushType.app`, default bundle id `com.hushtype.app`, overridable with `BUNDLE_ID`, log prefix `[hushtype]`). The repo is public (MIT): never put personal names, client names, keys or local paths in code, tests or docs. Human-facing docs: `README.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`.
 
@@ -27,7 +27,6 @@ python scripts/benchmark.py              # transcription latency benchmark
 
 Runtime logs from the bundled app go to `~/Library/Logs/HushType.log`.
 
-Dashboard (`dashboard/`): `npm run dev`, `npm run build`, `npm run lint`. It uses Next.js 16 / React 19, which has breaking changes versus older Next.js (for example, auth gating lives in `proxy.ts`, not `middleware.ts`). Read the guides in `dashboard/node_modules/next/dist/docs/` before writing dashboard code, per `dashboard/AGENTS.md`.
 
 ## Architecture
 
@@ -42,10 +41,10 @@ Dashboard (`dashboard/`): `npm run dev`, `npm run build`, `npm run lint`. It use
 4. Routing, first match wins:
    - `snippets` recall ("paste saved <description>"): hybrid search (Ollama `nomic-embed-text` vectors cached in `snippets/index.json`, plus keyword overlap) over saved recordings. A confident match is pasted; otherwise `chooser.ask` (NSAlert on the main thread via `_on_main`) lists the top 3.
    - `snippets.extract_save` ("... Save this." / "... Save as <name>."): titled by `classify_model`, stored as a folder with `snippet.md` + `audio.wav` under `~/.flowlocal/snippets/`. Never pasted.
-   - `notes.extract_note` ("note to self ..."): polish, tag with `classify`, enqueue to Supabase. Never pasted.
+   - `notes.extract_note` ("note to self ..."): polish, tag with `classify`, keep it in history. Never pasted.
    - `formatter.extract_format_target` ("... format it for WhatsApp", or an early "this ticket is for ..." declaration that implies Linear): rewritten by the larger `format_model` and copied to the clipboard only. Never pasted.
    - Otherwise `commands.extract_command` strips a trailing submit phrase, the app is mapped to a category (`style.category_for` + `app_categories`), optional `polish` uses that category's tone, `style.apply` reshapes the text (formal, casual, very casual per `styles`), then `paster.paste_text` (clipboard + simulated Cmd+V, old clipboard restored after a delay) and optionally Enter.
-5. `history` appends to `~/.flowlocal/history.jsonl`, `stats.record` adds counts (never text) to `stats.json`, `sync.enqueue` queues the row for the cloud, and `learn.EditWatch` watches the pasted field to learn names the user corrects (only with keystrokes during the watch).
+5. `history` appends to `~/.flowlocal/history.jsonl`, `stats.record` adds counts (never text) to `stats.json` and `learn.EditWatch` watches the pasted field to learn names the user corrects (only with keystrokes during the watch).
 
 **LLM roles** (all via Ollama at `localhost:11434`, shared `_post_json` in `polish.py`): `polish_model` and `classify_model` use `qwen2.5:1.5b` because they sit in the paste path; `format_model` uses `qwen2.5:3b` because formatting is off the paste path and needs fidelity. `polish` silently falls back to the input text on failure; `format_text` raises `FormatError` and the app copies the raw text instead. Prompt quality work (anti-fluff rules, no invented numbers, ticket templates) lives in `formatter._PROMPT` and the `format_profiles` prompts in `config.py`.
 
@@ -53,16 +52,12 @@ Dashboard (`dashboard/`): `npm run dev`, `npm run build`, `npm run lint`. It use
 
 **Config.** `config.DEFAULTS` is the single source of truth; `~/.flowlocal/config.json` is shallow-merged over it (a user-saved nested dict like `format_profiles` fully replaces the default one). Menu toggles write back via `save_config`.
 
-**Cloud sync** (optional; enabled when `~/.flowlocal/secrets.json` holds a Supabase URL and service_role key):
-- `sync.py`: offline-first JSONL outbox (`~/.flowlocal/outbox.jsonl`) flushed every 30s by `SyncWorker` to PostgREST. Network or 5xx errors stop the flush and preserve order; 4xx rows go to `outbox.dead.jsonl` so one bad row cannot wedge the queue. Tables: `dictations`, `notes`.
-- `dictsync.py`: two-way sync of `dictionary.txt` with the `dictionary` table every 5 minutes. Local diffs against `dictionary.snapshot` are pushed first, then the remote is pulled as truth.
-
 **macOS permissions / app bundle.** `scripts/make_app.sh` embeds the real framework Python binary (not the venv stub) behind a small C launcher, so TCC attributes Microphone, Input Monitoring, and Accessibility to HushType rather than `python3.13`. The bundle points `PYTHONPATH` at the repo's `.venv` site-packages and `chdir`s into the repo, so code edits take effect on relaunch without rebuilding. `permissions.py` and `board.py` handle checking and the permission UI.
 
 ## Testing conventions
 
-Tests avoid real network and Ollama by injecting fakes: `sync.flush(..., post=...)`, `dictsync.sync_dictionary(..., req=...)`, and monkeypatching `polish._post_json` (and `edits._post_json`, which the app flow tests fake by default so no test reaches Ollama). Path-taking functions accept explicit paths so tests use `tmp_path` instead of `~/.flowlocal`. Formatter and cleanup changes are usually driven by real dictation phrasings, so add the exact phrasing as a test case.
+Tests avoid real network and Ollama by monkeypatching `polish._post_json` (and `edits._post_json`, which the app flow tests fake by default so no test reaches Ollama). Path-taking functions accept explicit paths so tests use `tmp_path` instead of `~/.flowlocal`. Formatter and cleanup changes are usually driven by real dictation phrasings, so add the exact phrasing as a test case.
 
 ## Design docs
 
-`docs/superpowers/specs/2026-07-24-flowlocal-design.md` and `docs/superpowers/plans/2026-07-24-flowlocal.md` hold the original v1 design and plan (the app has since grown: notes, sync, dashboard, formatting).
+`docs/superpowers/specs/2026-07-24-flowlocal-design.md` and `docs/superpowers/plans/2026-07-24-flowlocal.md` hold the original v1 design and plan (the app has since grown: notes, formatting, the HushType window).

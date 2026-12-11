@@ -63,8 +63,8 @@ This is the part that is easy to get wrong.
      top 3.
    - "... save this" / "save as <name>": stored as a folder with
      `snippet.md` and `audio.wav`. Never pasted.
-   - "note to self ...": polished, tagged by `classify.py`, kept in history
-     or synced. Never pasted.
+   - "note to self ...": polished, tagged by `classify.py`, kept in history.
+     Never pasted.
    - "... format it for <platform>" (`formatter.py`): rewritten by the
      larger local model and copied to the clipboard. Never pasted.
    - Otherwise: an optional trailing "and send" is stripped
@@ -92,21 +92,11 @@ LLM feature degrades gracefully when Ollama is not running.
   history.jsonl      last 500 dictations
   recordings/        last 5 recordings (WAV), for "transcribe again"
   snippets/          saved recordings, one folder each, plus index.json
-  secrets.json       only if cloud sync is set up
-  outbox.jsonl       rows waiting to sync
 ```
 
 `config.DEFAULTS` is the single source of truth for options. A nested dict
 saved by the user (such as `format_profiles`) replaces the default one
 entirely.
-
-## Optional cloud sync
-
-`sync.py` keeps an offline first JSONL outbox, flushed every 30 seconds to
-Supabase's REST API. Network and 5xx errors stop the flush and keep order;
-4xx rows move to a dead letter file so one bad row cannot block the queue.
-`dictsync.py` syncs the dictionary both ways every 5 minutes. The schema is
-in `supabase/schema.sql`; the dashboard is a Next.js app in `dashboard/`.
 
 ## App bundle and permissions
 
@@ -156,6 +146,6 @@ that dictation's `Target` and is never logged or stored.
 
 `pytest` runs the fast suite; `pytest -m slow` runs real Whisper inference.
 Tests never use the network, Ollama, the microphone or the clipboard: they
-inject fakes (`sync.flush(..., post=...)`, monkeypatched `_post_json`,
+inject fakes (monkeypatched `_post_json`,
 `tests/fake_streams.py` for audio, and the fake app in
 `tests/test_app_flow.py`).

@@ -11,9 +11,9 @@ from pathlib import Path
 import rumps
 from PyObjCTools import AppHelper
 
-from flowlocal import (autostart, chooser, context, dictsync, edits, focus,
+from flowlocal import (autostart, chooser, context, edits, focus,
                        guards, history, learn, notes, permissions, recordings,
-                       secrets, snippets, stats, style, sync, vocab)
+                       snippets, stats, style, vocab)
 from flowlocal.classify import classify
 from flowlocal.board import PermissionBoard
 from flowlocal.cleanup import apply_corrections, clean, parse_corrections
@@ -145,8 +145,6 @@ class FlowLocalApp(rumps.App):
         self.autostart_item = rumps.MenuItem("Start at login",
                                              callback=self._toggle_autostart)
         self.autostart_item.state = autostart.is_enabled()
-        self.sync_item = rumps.MenuItem("Cloud sync", callback=self._toggle_sync)
-        self.sync_item.state = bool(self.cfg["sync_enabled"])
         self.main_window = None
         self.menu = [
             self.enabled_item,
@@ -172,17 +170,9 @@ class FlowLocalApp(rumps.App):
             rumps.MenuItem("Permissions…", callback=self._show_board),
             rumps.MenuItem("Getting started", callback=self._show_start),
             rumps.MenuItem("Edit settings file", callback=self._open_settings),
-            self.sync_item,
-            rumps.MenuItem("Open dashboard", callback=self._open_dashboard),
             self.autostart_item,
             None,
         ]
-        self.creds = secrets.load_secrets()
-        self.sync_worker: sync.SyncWorker | None = None
-        if self.creds and self.cfg["sync_enabled"]:
-            self.sync_worker = sync.SyncWorker(self.creds["supabase_url"],
-                                               self.creds["service_key"])
-            self.sync_worker.start()
         self.board: PermissionBoard | None = None
         self.recorder = Recorder()
         self.transcriber = Transcriber(self._active_model(), self.cfg["language"],
@@ -285,9 +275,6 @@ class FlowLocalApp(rumps.App):
                   file=sys.stderr, flush=True)
             self._tap_watchdog = rumps.Timer(self._check_tap, 2)
             self._tap_watchdog.start()
-            self._dict_sync()  # initial dictionary pull
-            self._dict_timer = rumps.Timer(self._dict_sync, 300)
-            self._dict_timer.start()
             key = hotkeys.LABELS[self.cfg["hotkey"]]
             _notify(f"Ready. Hold {key} and speak. Double-tap for hands-free.")
         except Exception as e:  # model download/load failure
@@ -498,14 +485,6 @@ class FlowLocalApp(rumps.App):
                     stats.record(STATS_PATH, text, duration)
                 except OSError:
                     pass  # stats are nice to have, never worth a failed paste
-                if self._sync_on():
-                    mode = ("translate" if self.cfg["translate"]
-                            else "fast" if self.cfg["fast_mode"] else "accurate")
-                    sync.enqueue("dictations", {
-                        "text": text, "duration_sec": round(duration, 2),
-                        "source_app": getattr(self, "_target_app", "")[:120],
-                        "mode": mode, "polished": bool(self.polish_item.state),
-                    })
                 if moved:
                     # never guess where to paste; keep it on the clipboard
                     set_clipboard(text)
@@ -658,9 +637,6 @@ class FlowLocalApp(rumps.App):
         return f"Pasted: {pick.title}"
 
     # -- notes -------------------------------------------------------------
-    def _sync_on(self) -> bool:
-        return bool(self.creds and self.sync_item.state)
-
     def _save_note(self, note: str, raw_text: str, duration: float):
         if not note:
             _notify("Empty note ignored.")
@@ -672,26 +648,9 @@ class FlowLocalApp(rumps.App):
         self._status("Tagging…")
         tags = classify(note, self.cfg["classify_model"],
                         self.cfg["classify_timeout_sec"])
-        if self._sync_on():
-            sync.enqueue("notes", {
-                "text": note, "raw_text": raw_text,
-                "emotion": tags["emotion"], "category": tags["category"],
-                "duration_sec": round(duration, 2),
-                "source_app": getattr(self, "_target_app", "")[:120],
-            })
-            self._flush_soon()
-            _notify(f"Note saved · {tags['category']} · {tags['emotion']}")
-        else:
-            history.append(f"[NOTE] {note}", duration,
-                           HISTORY_PATH)
-            _notify("Note kept locally (cloud sync off or secrets missing).")
-
-    def _flush_soon(self):
-        """Fire-and-forget flush so notes reach Supabase within seconds."""
-        threading.Thread(
-            target=lambda: sync.flush(self.creds["supabase_url"],
-                                      self.creds["service_key"]),
-            daemon=True).start()
+        history.append(f"[NOTE] {note}", duration,
+                       HISTORY_PATH)
+        _notify(f"Note saved · {tags['category']} · {tags['emotion']}")
 
     def _format_to_clipboard(self, text: str, target: str, duration: float):
         from flowlocal.paster import set_clipboard
@@ -709,46 +668,8 @@ class FlowLocalApp(rumps.App):
             formatted = text
         history.append(f"[{target}] {formatted}", duration,
                        HISTORY_PATH)
-        if self._sync_on():
-            sync.enqueue("dictations", {
-                "text": formatted, "duration_sec": round(duration, 2),
-                "source_app": f"format:{target}",
-                "mode": "accurate", "polished": True,
-            })
-
-    # -- dictionary sync ---------------------------------------------------
-    def _dict_sync(self, _=None):
-        # rumps.Timer fires on the main loop; never do network there
-        threading.Thread(target=self._dict_sync_now, daemon=True).start()
-
-    def _dict_sync_now(self):
-        if not self._sync_on():
-            return
-        try:
-            dictsync.sync_dictionary(
-                self.creds["supabase_url"], self.creds["service_key"],
-                Path(self.cfg["dictionary_path"]),
-                CONFIG_DIR / "dictionary.snapshot")
-        except Exception:
-            pass  # offline or transient; next timer tick retries
 
     # -- menu callbacks ----------------------------------------------------
-    def _toggle_sync(self, item):
-        item.state = not item.state
-        self.cfg["sync_enabled"] = bool(item.state)
-        save_config(self.cfg)
-        if item.state and not self.creds:
-            path = secrets.write_template()
-            _notify(f"Add your Supabase keys to {path} and relaunch.")
-            subprocess.Popen(["open", "-t", str(path)])
-
-    def _open_dashboard(self, _):
-        url = self.cfg.get("dashboard_url") or ""
-        if url:
-            subprocess.Popen(["open", url])
-        else:
-            _notify("Set dashboard_url in ~/.flowlocal/config.json first.")
-
     def _toggle_enabled(self, item):
         item.state = not item.state
 

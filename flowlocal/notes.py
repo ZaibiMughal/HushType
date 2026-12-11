@@ -1,5 +1,5 @@
-"""Voice notes: dictations starting with a note phrase are saved to Supabase
-(emotion/category tagged) instead of being pasted."""
+"""Voice notes: dictations starting with a note phrase are kept in the local
+history (category and emotion tagged) instead of being pasted."""
 import re
 
 

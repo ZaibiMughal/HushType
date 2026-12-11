@@ -52,8 +52,8 @@ word limit, and nothing you say leaves your computer.
 - Speech is transcribed on your Mac. Audio is never uploaded.
 - The optional AI features use [Ollama](https://ollama.com), which also runs
   locally.
-- Network is used only to download models (once) and for the optional cloud
-  sync, which is off unless you set it up yourself.
+- Network is used only to download the speech model, once. HushType has no
+  account, no cloud and no telemetry.
 - To spell names right, HushType reads the focused window's title and the
   text near your cursor when you start a recording. That text stays in
   memory for that one dictation and is never saved, logged or sent anywhere.
@@ -266,27 +266,6 @@ Useful keys:
 | `context_awareness` | `true` | Read names from the screen to spell them right |
 | `self_corrections` | `true` | Apply "no wait", "I mean" corrections (Ollama) |
 | `command_mode` | `true` | Edit selected text by voice (Ollama) |
-
-## Optional: cloud sync and web dashboard
-
-For people who want their dictations and notes on a web dashboard. **Advanced
-and single user:** you host it on your own free Supabase project.
-
-1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql)
-   in its SQL editor.
-2. Turn on **Cloud sync** in the menu. HushType creates
-   `~/.flowlocal/secrets.json` (readable only by you); paste your project URL
-   and **service_role** key, then relaunch.
-3. In Supabase Auth, create your login user and add it to the `owners`
-   table (the command is at the end of `schema.sql`). Only listed owners can
-   see data in the dashboard. Also turn off new sign ups.
-4. Deploy `dashboard/` (Next.js) to Vercel or run it locally with
-   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` set. Put its
-   address in `dashboard_url` for the menu shortcut.
-
-The service_role key bypasses all database security. Keep it on your Mac
-only: never in the dashboard, never in a repo, never shared. Sync is offline
-first: rows wait in `~/.flowlocal/outbox.jsonl` until the network is back.
 
 ## Troubleshooting
 
