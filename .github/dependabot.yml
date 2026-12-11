@@ -5,10 +5,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-  - package-ecosystem: npm
-    directory: /dashboard
-    schedule:
-      interval: weekly
   - package-ecosystem: github-actions
     directory: /
     schedule:

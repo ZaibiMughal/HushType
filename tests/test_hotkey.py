@@ -1,4 +1,4 @@
-from flowlocal.hotkey import HotkeyListener
+from hushtype.hotkey import HotkeyListener
 
 
 def _held_listener(monkeypatch, physically_down: bool):

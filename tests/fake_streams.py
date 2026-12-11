@@ -1,5 +1,6 @@
 """Fake sd.InputStream stand-ins, imported by name inside the audio helper
 process (which inherits sys.path, so this file is importable there)."""
+
 import threading
 
 import numpy as np
@@ -41,6 +42,7 @@ class FailsInFirstHelper(OkStream):
 
     def __init__(self, callback, **kwargs):
         import os
+
         marker = os.environ["FAKE_MARKER"]
         if not os.path.exists(marker):
             open(marker, "w").close()

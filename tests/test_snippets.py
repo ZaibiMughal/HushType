@@ -4,7 +4,7 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from flowlocal import snippets
+from hushtype import snippets
 
 SAVE = ["save this", "save it"]
 SAVE_AS = ["save as"]
@@ -12,36 +12,60 @@ SAVE_AS = ["save as"]
 
 # -- recognising the spoken commands ------------------------------------------
 
-@pytest.mark.parametrize("text, body, name", [
-    ("The basic plan is 500 dollars a month. Save as pricing reply.",
-     "The basic plan is 500 dollars a month.", "pricing reply"),
-    ("The basic plan is 500 dollars a month, save as Pricing Reply",
-     "The basic plan is 500 dollars a month", "Pricing Reply"),
-    ("The basic plan is 500 dollars a month. Save this.",
-     "The basic plan is 500 dollars a month.", None),
-    ("Call Sara on Monday. Save it.", "Call Sara on Monday.", None),
-])
+
+@pytest.mark.parametrize(
+    "text, body, name",
+    [
+        (
+            "The basic plan is 500 dollars a month. Save as pricing reply.",
+            "The basic plan is 500 dollars a month.",
+            "pricing reply",
+        ),
+        (
+            "The basic plan is 500 dollars a month, save as Pricing Reply",
+            "The basic plan is 500 dollars a month",
+            "Pricing Reply",
+        ),
+        (
+            "The basic plan is 500 dollars a month. Save this.",
+            "The basic plan is 500 dollars a month.",
+            None,
+        ),
+        ("Call Sara on Monday. Save it.", "Call Sara on Monday.", None),
+    ],
+)
 def test_extract_save(text, body, name):
     assert snippets.extract_save(text, SAVE, SAVE_AS) == (body, name)
 
 
-@pytest.mark.parametrize("text", [
-    "We should save as much as we can.",          # no sentence break before it
-    "Can you save this for me?",                  # a normal request
-    "Please remember to save this.",
-    "The plan is ready. Save as the final version of the proposal we sent.",  # too long for a name
-    "Save this.",                                 # nothing to save
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We should save as much as we can.",  # no sentence break before it
+        "Can you save this for me?",  # a normal request
+        "Please remember to save this.",
+        # too long for a name
+        "The plan is ready. Save as the final version of the proposal we sent.",
+        "Save this.",  # nothing to save
+    ],
+)
 def test_ordinary_sentences_are_not_saved(text):
     assert snippets.extract_save(text, SAVE, SAVE_AS) is None
 
 
 # -- storage -------------------------------------------------------------------
 
-def _save(root, text="The basic plan is 500 dollars.", title="Basic plan pricing",
-          keywords=("pricing", "plans"), when=datetime(2026, 11, 17, 21, 5, 0)):
-    return snippets.save(root, text, np.zeros(1600, dtype=np.float32),
-                         title, list(keywords), now=when)
+
+def _save(
+    root,
+    text="The basic plan is 500 dollars.",
+    title="Basic plan pricing",
+    keywords=("pricing", "plans"),
+    when=datetime(2026, 11, 17, 21, 5, 0),
+):
+    return snippets.save(
+        root, text, np.zeros(1600, dtype=np.float32), title, list(keywords), now=when
+    )
 
 
 def test_save_writes_text_and_audio_and_loads_back(tmp_path):
@@ -65,10 +89,10 @@ def test_same_title_twice_gets_its_own_folder(tmp_path):
 def test_load_all_is_newest_first_and_survives_hand_edits(tmp_path):
     _save(tmp_path, title="Old one", when=datetime(2026, 1, 1, 9, 0, 0))
     new = _save(tmp_path, title="New one", when=datetime(2026, 11, 1, 9, 0, 0))
-    (tmp_path / "junk").mkdir()                      # no snippet.md: ignored
+    (tmp_path / "junk").mkdir()  # no snippet.md: ignored
     (new.folder / "snippet.md").write_text("Edited by hand, no header.")
     titles = [s.title for s in snippets.load_all(tmp_path)]
-    assert titles == [new.folder.name, "Old one"]    # falls back to folder name
+    assert titles == [new.folder.name, "Old one"]  # falls back to folder name
 
 
 def test_load_all_on_missing_folder(tmp_path):
@@ -77,36 +101,63 @@ def test_load_all_on_missing_folder(tmp_path):
 
 # -- titles from the local model -------------------------------------------------
 
+
 def test_describe_uses_model_output(monkeypatch):
-    monkeypatch.setattr(snippets._p, "_post_json", lambda *a, **k: {
-        "response": json.dumps({"title": "Basic plan pricing reply",
-                                "keywords": ["Pricing", "plans", "client"]})})
+    monkeypatch.setattr(
+        snippets._p,
+        "_post_json",
+        lambda *a, **k: {
+            "response": json.dumps(
+                {
+                    "title": "Basic plan pricing reply",
+                    "keywords": ["Pricing", "plans", "client"],
+                }
+            )
+        },
+    )
     assert snippets.describe("x", "m", 1) == (
-        "Basic plan pricing reply", ["pricing", "plans", "client"])
+        "Basic plan pricing reply",
+        ["pricing", "plans", "client"],
+    )
 
 
 def test_describe_falls_back_without_ollama(monkeypatch):
     def down(*a, **k):
         raise OSError("connection refused")
+
     monkeypatch.setattr(snippets._p, "_post_json", down)
     title, keywords = snippets.describe(
-        "The basic plan is 500 dollars a month for small teams.", "m", 1)
+        "The basic plan is 500 dollars a month for small teams.", "m", 1
+    )
     assert title == "The basic plan is 500 dollars a month"
     assert keywords == []
 
 
 # -- search ----------------------------------------------------------------------
 
+
 def _items(tmp_path):
-    _save(tmp_path, "The basic plan costs 500 dollars a month, the pro plan 900.",
-          "Basic plan pricing reply", ["pricing", "plans", "cost"],
-          when=datetime(2026, 11, 1, 9, 0, 0))
-    _save(tmp_path, "Sara, the Acme building account still needs activation.",
-          "Acme activation follow up", ["acme", "sara", "client"],
-          when=datetime(2026, 11, 2, 9, 0, 0))
-    _save(tmp_path, "Buy milk, eggs and bread on the way home.",
-          "Grocery list", ["groceries", "shopping"],
-          when=datetime(2026, 11, 3, 9, 0, 0))
+    _save(
+        tmp_path,
+        "The basic plan costs 500 dollars a month, the pro plan 900.",
+        "Basic plan pricing reply",
+        ["pricing", "plans", "cost"],
+        when=datetime(2026, 11, 1, 9, 0, 0),
+    )
+    _save(
+        tmp_path,
+        "Sara, the Acme building account still needs activation.",
+        "Acme activation follow up",
+        ["acme", "sara", "client"],
+        when=datetime(2026, 11, 2, 9, 0, 0),
+    )
+    _save(
+        tmp_path,
+        "Buy milk, eggs and bread on the way home.",
+        "Grocery list",
+        ["groceries", "shopping"],
+        when=datetime(2026, 11, 3, 9, 0, 0),
+    )
     return snippets.load_all(tmp_path)
 
 
@@ -126,7 +177,7 @@ def test_semantic_scores_decide_when_words_do_not_overlap(tmp_path):
     items = _items(tmp_path)
     # pretend embeddings: the query means the same as the grocery note
     vectors = {s.folder.name: [1.0, 0.0] for s in items}
-    vectors[items[0].folder.name] = [0.0, 1.0]       # newest = grocery list
+    vectors[items[0].folder.name] = [0.0, 1.0]  # newest = grocery list
     ranked = snippets.rank("food to pick up", items, vectors, [0.0, 1.0])
     assert snippets.choose(ranked).title == "Grocery list"
 
@@ -142,12 +193,12 @@ def test_vectors_are_cached_and_refreshed_after_edits(tmp_path):
     first = snippets.ensure_vectors(tmp_path, items, embed, "model-a")
     assert calls == [3] and set(first) == {s.folder.name for s in items}
     snippets.ensure_vectors(tmp_path, items, embed, "model-a")
-    assert calls == [3]                              # cached on disk
+    assert calls == [3]  # cached on disk
     (items[0].folder / "snippet.md").write_text("changed")
     snippets.ensure_vectors(tmp_path, snippets.load_all(tmp_path), embed, "model-a")
-    assert calls == [3, 1]                           # only the edited one
+    assert calls == [3, 1]  # only the edited one
     snippets.ensure_vectors(tmp_path, snippets.load_all(tmp_path), embed, "model-b")
-    assert calls == [3, 1, 3]                        # new model: all again
+    assert calls == [3, 1, 3]  # new model: all again
 
 
 def test_preview_cuts_at_a_word():

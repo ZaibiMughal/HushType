@@ -1,6 +1,6 @@
 import numpy as np
 
-from flowlocal import recordings
+from hushtype import recordings
 
 
 def _audio(value=0.25, n=1600):

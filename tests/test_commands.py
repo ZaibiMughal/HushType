@@ -1,4 +1,4 @@
-from flowlocal.commands import extract_command
+from hushtype.commands import extract_command
 
 PHRASES = ["and submit", "and send", "and press enter"]
 

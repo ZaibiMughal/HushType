@@ -1,4 +1,4 @@
-from flowlocal.focus import Focus, changed
+from hushtype.focus import Focus, changed
 
 
 def test_same_app_same_element_is_unchanged():

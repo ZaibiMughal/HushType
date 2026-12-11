@@ -1,34 +1,43 @@
 """Generate status-bar template icons (SF Symbols) and the HushType app icon.
 
 Outputs:
-  flowlocal/resources/mic.png        - idle (template, adapts to menu bar theme)
-  flowlocal/resources/mic_rec.png    - recording (red dot, not template)
-  flowlocal/resources/mic_busy.png   - transcribing (template)
-  flowlocal/resources/mic_warn.png   - error (template)
-  flowlocal/resources/AppIcon.icns   - app bundle icon (gradient + mic)
+  hushtype/resources/mic.png        - idle (template, adapts to menu bar theme)
+  hushtype/resources/mic_rec.png    - recording (red dot, not template)
+  hushtype/resources/mic_busy.png   - transcribing (template)
+  hushtype/resources/mic_warn.png   - error (template)
+  hushtype/resources/AppIcon.icns   - app bundle icon (gradient + mic)
 """
+
 import subprocess
 from pathlib import Path
 
-import objc
-from AppKit import (NSImage, NSBitmapImageRep, NSGraphicsContext, NSColor,
-                    NSBezierPath, NSMakeRect, NSFont, NSPNGFileType,
-                    NSImageSymbolConfiguration)
+from AppKit import (
+    NSBezierPath,
+    NSBitmapImageRep,
+    NSColor,
+    NSGraphicsContext,
+    NSImage,
+    NSImageSymbolConfiguration,
+    NSMakeRect,
+    NSPNGFileType,
+)
 from Foundation import NSMakeSize
 
-RES = Path(__file__).resolve().parent.parent / "flowlocal" / "resources"
+RES = Path(__file__).resolve().parent.parent / "hushtype" / "resources"
 RES.mkdir(parents=True, exist_ok=True)
 
 
 def save_png(image: NSImage, path: Path, size: int) -> None:
-    rep = NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(
-        None, size, size, 8, 4, True, False, "NSCalibratedRGBColorSpace", 0, 0)
+    rep = NSBitmapImageRep.alloc().initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel_(  # noqa: E501 (PyObjC selector)
+        None, size, size, 8, 4, True, False, "NSCalibratedRGBColorSpace", 0, 0
+    )
     ctx = NSGraphicsContext.graphicsContextWithBitmapImageRep_(rep)
     NSGraphicsContext.setCurrentContext_(ctx)
     image.drawInRect_(NSMakeRect(0, 0, size, size))
     ctx.flushGraphics()
-    rep.representationUsingType_properties_(NSPNGFileType, None).writeToFile_atomically_(
-        str(path), True)
+    rep.representationUsingType_properties_(
+        NSPNGFileType, None
+    ).writeToFile_atomically_(str(path), True)
 
 
 def symbol_image(name: str, point_size: float) -> NSImage:
@@ -57,7 +66,8 @@ def make_recording_png(out: Path, size: int = 44) -> None:
     NSColor.colorWithCalibratedRed_green_blue_alpha_(0.93, 0.20, 0.20, 1.0).set()
     pad = size * 0.16
     NSBezierPath.bezierPathWithOvalInRect_(
-        NSMakeRect(pad, pad, size - 2 * pad, size - 2 * pad)).fill()
+        NSMakeRect(pad, pad, size - 2 * pad, size - 2 * pad)
+    ).fill()
     canvas.unlockFocus()
     save_png(canvas, out, size)
 
@@ -71,11 +81,15 @@ def make_app_icon() -> None:
         # rounded-rect indigo->violet vertical gradient background
         radius = size * 0.22
         rect = NSMakeRect(size * 0.04, size * 0.04, size * 0.92, size * 0.92)
-        path = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(rect, radius, radius)
+        path = NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+            rect, radius, radius
+        )
         from AppKit import NSGradient
+
         grad = NSGradient.alloc().initWithStartingColor_endingColor_(
             NSColor.colorWithCalibratedRed_green_blue_alpha_(0.35, 0.20, 0.95, 1.0),
-            NSColor.colorWithCalibratedRed_green_blue_alpha_(0.62, 0.30, 0.98, 1.0))
+            NSColor.colorWithCalibratedRed_green_blue_alpha_(0.62, 0.30, 0.98, 1.0),
+        )
         grad.drawInBezierPath_angle_(path, 90.0)
         # white mic symbol
         img = symbol_image("mic.fill", size * 0.5)
@@ -85,9 +99,11 @@ def make_app_icon() -> None:
         NSMakeRect(0, 0, img.size().width, img.size().height)
         img.drawInRect_(NSMakeRect(0, 0, img.size().width, img.size().height))
         from AppKit import NSCompositingOperationSourceIn, NSRectFillUsingOperation
+
         NSRectFillUsingOperation(
             NSMakeRect(0, 0, img.size().width, img.size().height),
-            NSCompositingOperationSourceIn)
+            NSCompositingOperationSourceIn,
+        )
         white.unlockFocus()
         w, h = white.size().width, white.size().height
         scale = min((size * 0.52) / w, (size * 0.52) / h)
@@ -96,9 +112,11 @@ def make_app_icon() -> None:
         canvas.unlockFocus()
         save_png(canvas, iconset / f"icon_{size}x{size}.png", size)
         if size <= 512:
-            save_png(canvas, iconset / f"icon_{size//2}x{size//2}@2x.png", size)
-    subprocess.run(["iconutil", "-c", "icns", str(iconset),
-                    "-o", str(RES / "AppIcon.icns")], check=True)
+            save_png(canvas, iconset / f"icon_{size // 2}x{size // 2}@2x.png", size)
+    subprocess.run(
+        ["iconutil", "-c", "icns", str(iconset), "-o", str(RES / "AppIcon.icns")],
+        check=True,
+    )
 
 
 if __name__ == "__main__":

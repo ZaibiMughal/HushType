@@ -1,6 +1,10 @@
-from flowlocal import hotkey
-from flowlocal.transcriber import (MENU_LANGUAGES, Transcriber, is_supported,
-                                   language_name)
+from hushtype import hotkey
+from hushtype.transcriber import (
+    MENU_LANGUAGES,
+    Transcriber,
+    is_supported,
+    language_name,
+)
 
 
 def test_menu_languages_are_real_whisper_codes():
