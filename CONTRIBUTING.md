@@ -23,8 +23,8 @@ threading rules that keep the app from freezing.
 
 ## Guidelines
 
-- **Keep it local.** Nothing a user says may leave the Mac unless they turned
-  on cloud sync. New network calls need a very good reason.
+- **Keep it local.** Nothing a user says may leave the Mac. The only network
+  call is the one time model download; new ones need a very good reason.
 - **Never log dictated text,** search queries or titles. Log sizes, timings
   and scores.
 - **Tests do not touch the network, Ollama, the microphone or the

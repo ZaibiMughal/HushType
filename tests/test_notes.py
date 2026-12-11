@@ -1,4 +1,4 @@
-from flowlocal.notes import extract_note
+from hushtype.notes import extract_note
 
 PHRASES = ["note to self", "take a note", "keep a note"]
 
@@ -8,14 +8,18 @@ def test_plain_dictation_is_not_a_note():
 
 
 def test_note_to_self_prefix_extracted():
-    assert extract_note("Note to self, call Ahmed tomorrow", PHRASES) == \
-        "Call Ahmed tomorrow"
+    assert (
+        extract_note("Note to self, call Ahmed tomorrow", PHRASES)
+        == "Call Ahmed tomorrow"
+    )
 
 
 def test_colon_and_period_separators():
     assert extract_note("Note to self: buy flour", PHRASES) == "Buy flour"
-    assert extract_note("Take a note. Ovens arrive Monday", PHRASES) == \
-        "Ovens arrive Monday"
+    assert (
+        extract_note("Take a note. Ovens arrive Monday", PHRASES)
+        == "Ovens arrive Monday"
+    )
 
 
 def test_case_insensitive():

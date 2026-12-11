@@ -1,11 +1,19 @@
 import json
-from pathlib import Path
-import flowlocal.config as config
+
+import hushtype.config as config
 
 
 def test_defaults_complete():
-    for key in ["hotkey", "model", "language", "cleanup", "dictionary_path",
-                "min_duration_sec", "clipboard_restore_delay_sec", "sound_cues"]:
+    for key in [
+        "hotkey",
+        "model",
+        "language",
+        "cleanup",
+        "dictionary_path",
+        "min_duration_sec",
+        "clipboard_restore_delay_sec",
+        "sound_cues",
+    ]:
         assert key in config.DEFAULTS
 
 
@@ -31,3 +39,61 @@ def test_save_then_load_roundtrip(tmp_path, monkeypatch):
     cfg["sound_cues"] = False
     config.save_config(cfg)
     assert config.load_config()["sound_cues"] is False
+
+
+def test_migrate_moves_old_folder_and_rewrites_saved_paths(tmp_path):
+    import json
+
+    from hushtype.config import migrate_legacy_dir
+
+    old, new = tmp_path / ".flowlocal", tmp_path / "Support" / "HushType"
+    (old / "snippets" / "a").mkdir(parents=True)
+    (old / "history.jsonl").write_text('{"text": "hi"}\n')
+    (old / "snippets" / "a" / "snippet.md").write_text("saved")
+    (old / "config.json").write_text(
+        json.dumps(
+            {
+                "dictionary_path": "~/.flowlocal/dictionary.txt",
+                "other": str(old / "x.txt"),
+                "hotkey": "alt_r",
+            }
+        )
+    )
+    assert migrate_legacy_dir(new, old) is True
+    assert not old.exists()
+    assert (new / "history.jsonl").read_text() == '{"text": "hi"}\n'
+    assert (new / "snippets" / "a" / "snippet.md").read_text() == "saved"
+    cfg = json.loads((new / "config.json").read_text())
+    assert cfg["dictionary_path"] == str(new / "dictionary.txt")
+    assert cfg["other"] == str(new / "x.txt")
+    assert cfg["hotkey"] == "alt_r"
+
+
+def test_migrate_never_overwrites_an_existing_new_folder(tmp_path):
+    from hushtype.config import migrate_legacy_dir
+
+    old, new = tmp_path / ".flowlocal", tmp_path / "HushType"
+    old.mkdir()
+    (old / "history.jsonl").write_text("old")
+    new.mkdir()
+    (new / "history.jsonl").write_text("new")
+    assert migrate_legacy_dir(new, old) is False
+    assert (new / "history.jsonl").read_text() == "new"
+    assert (old / "history.jsonl").read_text() == "old"
+
+
+def test_migrate_does_nothing_without_an_old_folder(tmp_path):
+    from hushtype.config import migrate_legacy_dir
+
+    assert migrate_legacy_dir(tmp_path / "HushType", tmp_path / ".flowlocal") is False
+    assert not (tmp_path / "HushType").exists()
+
+
+def test_migrate_keeps_data_when_config_is_corrupt(tmp_path):
+    from hushtype.config import migrate_legacy_dir
+
+    old, new = tmp_path / ".flowlocal", tmp_path / "HushType"
+    old.mkdir()
+    (old / "config.json").write_text("{not json")
+    assert migrate_legacy_dir(new, old) is True
+    assert (new / "config.json").read_text() == "{not json"

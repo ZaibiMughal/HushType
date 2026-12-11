@@ -1,2 +1,2 @@
 #!/bin/bash
-cd "$(dirname "$0")" && source .venv/bin/activate && exec python -m flowlocal
+cd "$(dirname "$0")" && source .venv/bin/activate && exec python -m hushtype

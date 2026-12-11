@@ -221,6 +221,3 @@ __marimo__/
 .venv/
 .pytest_cache/
 
-# The Python-template 'lib/' rule above must not swallow the dashboard's source
-!dashboard/lib/
-!dashboard/lib/**

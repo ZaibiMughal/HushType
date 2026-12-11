@@ -20,8 +20,17 @@ word limit, and nothing you say leaves your computer.
 - **Keep talking.** Start the next recording while the last one is still
   being transcribed; they are pasted in order.
 - **Names spelled right.** HushType reads the names on your screen (the
-  window title and the text around your cursor), so a project name you can
-  see is a project name it spells correctly.
+  window title, the text around your cursor, and the visible page in
+  browsers and web apps), so a project name you can see is a project name
+  it spells correctly.
+- **Learns your words.** Teach a word by voice ("add Vercel to the
+  dictionary"), from the menu, or just by fixing a name right after it is
+  pasted: HushType notices and remembers it.
+- **Your style per app.** Formal in email, casual in chats, very casual if
+  you like, set once on the Style page. Works without any AI model.
+- **A real home.** The HushType window shows your words this week, speaking
+  speed and time saved, your recent dictations, your dictionary and every
+  setting. First launch opens a short Getting started guide.
 - **Self-corrections.** "Let's meet Tuesday, no wait, Wednesday" becomes
   "Let's meet Wednesday".
 - **Command Mode.** Select text, hold the hotkey and say "make this shorter",
@@ -43,13 +52,17 @@ word limit, and nothing you say leaves your computer.
 - Speech is transcribed on your Mac. Audio is never uploaded.
 - The optional AI features use [Ollama](https://ollama.com), which also runs
   locally.
-- Network is used only to download models (once) and for the optional cloud
-  sync, which is off unless you set it up yourself.
+- Network is used only to download the speech model, once. HushType has no
+  account, no cloud and no telemetry.
 - To spell names right, HushType reads the focused window's title and the
   text near your cursor when you start a recording. That text stays in
   memory for that one dictation and is never saved, logged or sent anywhere.
   Turn it off in **Settings**, "Spell names from the screen".
-- Everything HushType stores is in `~/.flowlocal/` (settings, history, the
+- "Learn from my edits" reads the field you dictated into for up to 30
+  seconds after pasting, only to spot a name you corrected. It counts key
+  presses (never which keys) so it only learns changes you typed. Stats keep
+  daily word counts only, never text.
+- Everything HushType stores is in `~/Library/Application Support/HushType/` (settings, history, the
   last 5 recordings, saved recordings). The log at
   `~/Library/Logs/HushType.log` records timings and sizes, never your
   words.
@@ -102,14 +115,18 @@ menu bar icon stops showing the busy state, hold Right Option and speak.
 | Start with **"paste saved"** and describe it | Finds a saved recording and pastes it |
 | **Select text**, then say "make this shorter" (or rewrite, translate, summarize, turn this into ...) | Command Mode: the selection is rewritten in place |
 | Say **"no wait"**, "sorry, I mean", "actually make that" or "scratch that" | Only the corrected version is kept |
+| Say **"add Vercel to the dictionary, spelled V E R C E L"** | Adds the word to your dictionary instead of typing anything. Spelling is optional; if Whisper heard the word wrong, that mistake is fixed from then on. Spelling first works too: "when I say versal, it is V E R C E L. Add it to the dictionary." |
 
 A small pill at the top of the screen shows Recording and Transcribing, and
 the menu bar icon mirrors it.
 
 ### Menu
 
-- **Settings…:** a window with every common option, the smart features and
-  your dictionary.
+- **Open HushType:** the HushType window. **Home** shows your stats and
+  recent dictations, **Dictionary** your words and corrections, **Style**
+  how text reads in each kind of app, **Settings** every common option.
+- **Settings…** opens the same window on Settings, and **Getting started**
+  shows the first-run guide again.
 - **Fast mode (smaller model):** much quicker, best for English. Turn it off
   for other languages and for names.
 - **Translate to English:** speak any language, English is pasted.
@@ -122,9 +139,15 @@ the menu bar icon mirrors it.
   If you pick Fn, set System Settings, Keyboard, "Press 🌐 key to" to
   "Do Nothing" so macOS does not open its own emoji picker or dictation.
 - **Edit dictionary:** names and terms Whisper should spell your way, one per
-  line. Near misses are fixed too ("super base" becomes "Supabase").
+  line, or say "add <word> to the dictionary" and spell it. Near misses and
+  sound-alikes are fixed too ("super base" becomes "Supabase", "Versaul"
+  becomes "Vercel").
 - **Copy last dictation** and **Transcribe last recording again:** recovery
   when something went wrong.
+- **Fix a word in the last dictation…:** type the word that came out wrong
+  and what you meant. HushType fixes it in every dictation from then on (and
+  puts the fixed text on your clipboard), so it learns your accent and your
+  words over time.
 - **Open history** and **Open saved recordings.**
 - **Edit settings file:** every option, see [Settings](#settings).
 - **Start at login.**
@@ -209,7 +232,7 @@ someone else wrote.
 ### Saved recordings
 
 - **Save:** end a dictation with "save this". It gets a short title and
-  keywords and is kept in `~/.flowlocal/snippets/` as a folder with
+  keywords and is kept in `~/Library/Application Support/HushType/snippets/` as a folder with
   `snippet.md` (editable text) and `audio.wav`. End with "save as <name>" to
   name it yourself. The command has to start its own sentence, so "we should
   save as much as we can" is never captured.
@@ -220,9 +243,9 @@ someone else wrote.
 
 ## Settings
 
-**Settings…** in the menu covers the common options and applies changes at
-once. Everything else is in `~/.flowlocal/config.json` (**Open advanced
-settings file** in Settings); restart HushType after editing it by hand.
+The **Settings** page of the HushType window covers the common options and
+applies changes at once. Everything else is in `~/Library/Application Support/HushType/config.json`
+(Settings, Advanced, **Open**); restart HushType after editing it by hand.
 Useful keys:
 
 | Key | Default | What it does |
@@ -231,37 +254,18 @@ Useful keys:
 | `hotkey` | `"alt_r"` | `alt_r`, `alt_l`, `cmd_r`, `ctrl_r` or `fn` |
 | `model` | `whisper-large-v3-turbo` | Main Whisper model (any MLX Whisper repo) |
 | `fast_model` | `whisper-small-mlx` | Used by Fast mode and Translate |
-| `corrections` | `{}` | Words Whisper keeps mishearing, e.g. `{"superbase": "Supabase"}` |
+| `corrections` | `{}` | Words Whisper keeps mishearing, e.g. `{"superbase": "Supabase"}`. Easier to edit in Settings, "Your words" |
 | `submit_phrases`, `notes_phrases`, `save_phrases`, `save_as_phrases`, `recall_phrases` | English phrases | Voice commands |
 | `signature_name` | `""` | Your name for the email sign off |
 | `format_profiles` | WhatsApp, Gmail, Notion, Linear, LinkedIn | Prompts and aliases for "format it for ..." |
-| `app_tones` | chat apps casual, mail professional, editors technical | Tone used by AI polish per app |
+| `styles` | chats casual, everything else formal | `formal`, `casual` or `very_casual` per category (Style page) |
+| `app_categories` | mail, chat, work and code apps | Which apps (name, bundle id or window title) count as `email`, `personal`, `work` or `code` |
+| `learn_from_edits` | `true` | Learn names you fix right after a dictation is pasted |
 | `polish_model`, `format_model`, `classify_model`, `embed_model` | Qwen 2.5 1.5b / 3b, nomic-embed-text | Ollama models |
 | `show_overlay`, `sound_cues` | `true` | The on screen pill and start/stop sounds |
 | `context_awareness` | `true` | Read names from the screen to spell them right |
 | `self_corrections` | `true` | Apply "no wait", "I mean" corrections (Ollama) |
 | `command_mode` | `true` | Edit selected text by voice (Ollama) |
-
-## Optional: cloud sync and web dashboard
-
-For people who want their dictations and notes on a web dashboard. **Advanced
-and single user:** you host it on your own free Supabase project.
-
-1. Create a Supabase project and run [`supabase/schema.sql`](supabase/schema.sql)
-   in its SQL editor.
-2. Turn on **Cloud sync** in the menu. HushType creates
-   `~/.flowlocal/secrets.json` (readable only by you); paste your project URL
-   and **service_role** key, then relaunch.
-3. In Supabase Auth, create your login user and add it to the `owners`
-   table (the command is at the end of `schema.sql`). Only listed owners can
-   see data in the dashboard. Also turn off new sign ups.
-4. Deploy `dashboard/` (Next.js) to Vercel or run it locally with
-   `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` set. Put its
-   address in `dashboard_url` for the menu shortcut.
-
-The service_role key bypasses all database security. Keep it on your Mac
-only: never in the dashboard, never in a repo, never shared. Sync is offline
-first: rows wait in `~/.flowlocal/outbox.jsonl` until the network is back.
 
 ## Troubleshooting
 
@@ -283,7 +287,7 @@ first: rows wait in `~/.flowlocal/outbox.jsonl` until the network is back.
 ## Uninstall
 
 ```bash
-rm -rf /Applications/HushType.app ~/.flowlocal
+rm -rf /Applications/HushType.app ~/Library/Application\ Support/HushType
 rm -f ~/Library/LaunchAgents/com.hushtype.app.plist
 rm -rf ~/.cache/huggingface/hub/models--mlx-community--whisper-*
 ```

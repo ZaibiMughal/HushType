@@ -1,5 +1,6 @@
 """The dictation pipeline end to end, from audio to paste, with the
 microphone, Whisper, Ollama and the clipboard replaced by fakes."""
+
 import copy
 import json
 from datetime import datetime
@@ -7,8 +8,8 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from flowlocal import app as appmod
-from flowlocal import config, context, paster, snippets
+from hushtype import app as appmod
+from hushtype import config, context, paster, snippets
 
 SPEECH = (np.random.default_rng(0).standard_normal(16000) * 0.1).astype(np.float32)
 QUIET = (np.random.default_rng(0).standard_normal(16000) * 0.002).astype(np.float32)
@@ -43,6 +44,7 @@ class Run:
         self.snippets = tmp_path / "snippets"
         monkeypatch.setattr(appmod, "HISTORY_PATH", self.history)
         monkeypatch.setattr(appmod, "SNIPPETS_DIR", self.snippets)
+        monkeypatch.setattr(appmod, "STATS_PATH", tmp_path / "stats.json")
         monkeypatch.setattr(appmod, "paste_text", lambda t, d: self.pasted.append(t))
         monkeypatch.setattr(appmod, "set_clipboard", self.copied.append)
         monkeypatch.setattr(paster, "set_clipboard", self.copied.append)
@@ -52,19 +54,25 @@ class Run:
         monkeypatch.setattr(appmod.focus, "snapshot", lambda: None)
         monkeypatch.setattr(appmod.focus, "changed", lambda a, b: self.moved)
         monkeypatch.setattr(appmod.time, "sleep", lambda s: None)
-        monkeypatch.setattr(appmod.snippets, "describe",
-                            lambda text, model, timeout: ("Pricing reply", ["pricing"]))
-        monkeypatch.setattr(appmod, "classify", lambda *a: {
-            "emotion": "calm", "category": "task"})
-        monkeypatch.setattr(appmod, "format_text",
-                            lambda text, prompt, model, timeout: f"FORMATTED {text}")
+        monkeypatch.setattr(
+            appmod.snippets,
+            "describe",
+            lambda text, model, timeout: ("Pricing reply", ["pricing"]),
+        )
+        monkeypatch.setattr(
+            appmod, "classify", lambda *a: {"emotion": "calm", "category": "task"}
+        )
+        monkeypatch.setattr(
+            appmod,
+            "format_text",
+            lambda text, prompt, model, timeout: f"FORMATTED {text}",
+        )
         self.llm = OSError("Ollama not running")  # what the local model answers
         monkeypatch.setattr(appmod.edits, "_post_json", self._llm)
 
-        a = appmod.FlowLocalApp.__new__(appmod.FlowLocalApp)
+        a = appmod.HushTypeApp.__new__(appmod.HushTypeApp)
         a.cfg = copy.deepcopy(config.DEFAULTS)
-        a.cleanup_item, a.polish_item, a.sync_item = Item(True), Item(False), Item(False)
-        a.creds = None
+        a.cleanup_item, a.polish_item = Item(True), Item(False)
         a.transcriber = FakeTranscriber()
         a._target_focus, a._target_app, a._busy = None, "TextEdit", True
         a._overlay_show = lambda text: None
@@ -89,8 +97,9 @@ class Run:
     def history_texts(self):
         if not self.history.exists():
             return []
-        return [json.loads(line)["text"]
-                for line in self.history.read_text().splitlines()]
+        return [
+            json.loads(line)["text"] for line in self.history.read_text().splitlines()
+        ]
 
 
 @pytest.fixture
@@ -117,7 +126,7 @@ def test_focus_change_copies_instead_of_pasting(run):
     assert run.pasted == [] and run.enters == 0
     assert run.copied == ["Hello there."]
     assert run.notices == [appmod.COPIED_NOTICE]
-    assert run.history_texts() == ["Hello there."]   # never lost
+    assert run.history_texts() == ["Hello there."]  # never lost
 
 
 def test_silence_is_dropped_without_transcribing(run):
@@ -155,9 +164,14 @@ def test_save_this_keeps_the_text_and_audio_instead_of_pasting(run):
 
 
 def test_paste_saved_finds_and_pastes_a_saved_recording(run):
-    snippets.save(run.snippets, "The basic plan is 500 dollars a month.",
-                  SPEECH, "Pricing reply", ["pricing", "plans"],
-                  now=datetime(2026, 1, 1, 9, 0, 0))
+    snippets.save(
+        run.snippets,
+        "The basic plan is 500 dollars a month.",
+        SPEECH,
+        "Pricing reply",
+        ["pricing", "plans"],
+        now=datetime(2026, 1, 1, 9, 0, 0),
+    )
     run.say("Paste saved the pricing reply.")
     assert run.pasted == ["The basic plan is 500 dollars a month."]
     assert run.notices == ["Pasted: Pricing reply"]
@@ -234,8 +248,11 @@ class FakeRecorder:
 
 def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypatch):
     monkeypatch.setattr(appmod, "frontmost_app", lambda: "TextEdit")
-    monkeypatch.setattr(appmod.context, "capture",
-                        lambda want_terms: context.Screen(terms=("HushType",)))
+    monkeypatch.setattr(
+        appmod.context,
+        "capture",
+        lambda want_terms: context.Screen(terms=("HushType",)),
+    )
     monkeypatch.setattr(appmod.recordings, "save", lambda audio, folder: None)
     queued = []
     a = run.app
@@ -246,6 +263,94 @@ def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypa
     a._start_recording()
     assert a._recording  # not blocked by the transcription in progress
     a._stop_recording(process=True)
-    [(audio, target)] = queued  # queued behind the current one, in order
+    [(_audio, target)] = queued  # queued behind the current one, in order
     assert target.app == "TextEdit"
     assert target.screen().terms == ("HushType",)
+
+
+def test_learning_a_correction_fixes_it_from_now_on(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
+    run.say("Let's have a vertical meeting tomorrow.")
+    fixed = run.app.learn_correction(" vertical ", "virtual")
+    assert fixed == "Let's have a virtual meeting tomorrow."
+    assert run.app.cfg["corrections"]["vertical"] == "virtual"
+    assert not (tmp_path / "dictionary.txt").exists()  # ordinary word
+    run.say("Join the vertical call.")
+    assert run.pasted[-1] == "Join the virtual call."
+
+
+def test_learning_a_name_also_adds_it_to_the_dictionary(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    path = tmp_path / "dictionary.txt"
+    path.write_text("Supabase\n")
+    run.app.cfg["dictionary_path"] = str(path)
+    run.app.learn_correction("hush tie", "HushType")
+    run.app.learn_correction("hash type", "HushType")
+    assert path.read_text() == "Supabase\nHushType\n"
+
+
+def test_add_to_dictionary_by_voice_is_an_action(run, monkeypatch, tmp_path):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    path = tmp_path / "dictionary.txt"
+    run.app.cfg["dictionary_path"] = str(path)
+    run.say("Adversal to the dictionary, it is spelled V-E-R-C-E-L.")
+    assert run.pasted == [] and run.history_texts() == []
+    assert path.read_text() == "Vercel\n"
+    assert run.app.cfg["corrections"]["versal"] == "Vercel"
+    assert run.notices == ['Added "Vercel" to your dictionary']
+    run.say("Deploy it on versal today.")
+    assert run.pasted == ["Deploy it on Vercel today."]
+
+
+def test_sound_alike_of_a_dictionary_word_is_fixed(run, tmp_path):
+    path = tmp_path / "dictionary.txt"
+    path.write_text("Vercel\nOllama\n")
+    run.app.cfg["dictionary_path"] = str(path)
+    run.say("Check the Olima logs on Versaul.")
+    assert run.pasted == ["Check the Ollama logs on Vercel."]
+
+
+def test_pasted_dictation_is_watched_for_edits(run, monkeypatch, tmp_path):
+    watched = []
+    monkeypatch.setattr(
+        appmod.learn,
+        "EditWatch",
+        lambda element, pasted, on_learn, keystrokes: (
+            watched.append((element, pasted, on_learn))
+            or type("W", (), {"stop": lambda self: None})()
+        ),
+    )
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    run.app._target_focus = appmod.focus.Focus(pid=1, element="FIELD")
+    run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
+    run.say("Deploy it on Versaul.")
+    [(element, pasted, on_learn)] = watched
+    assert element == "FIELD" and pasted == "Deploy it on Versaul."
+    on_learn("Versaul", "Vercel")  # what the watch reports after your edit
+    assert run.app.cfg["corrections"]["versaul"] == "Vercel"
+    assert (tmp_path / "dictionary.txt").read_text() == "Vercel\n"
+    run.say("Ship it on Versaul.")
+    assert run.pasted[-1] == "Ship it on Vercel."
+
+
+def test_a_real_word_learned_from_an_edit_is_never_rewritten(
+    run, monkeypatch, tmp_path
+):
+    monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
+    run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
+    run.app._learned_from_edit("versal", "Vercel")  # "versal" is an English word
+    assert "versal" not in run.app.cfg["corrections"]
+    assert (tmp_path / "dictionary.txt").read_text() == "Vercel\n"
+
+
+def test_edits_are_not_watched_when_turned_off(run, monkeypatch):
+    monkeypatch.setattr(
+        appmod.learn,
+        "EditWatch",
+        lambda *a: (_ for _ in ()).throw(AssertionError("watched")),
+    )
+    run.app.cfg["learn_from_edits"] = False
+    run.app._target_focus = appmod.focus.Focus(pid=1, element="FIELD")
+    run.say("Hello there.")
+    assert run.pasted == ["Hello there."]
