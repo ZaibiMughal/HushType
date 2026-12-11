@@ -82,6 +82,19 @@ def test_migrate_never_overwrites_an_existing_new_folder(tmp_path):
     assert (old / "history.jsonl").read_text() == "old"
 
 
+def test_migrate_moves_into_an_empty_new_folder(tmp_path):
+    from hushtype.config import migrate_legacy_dir
+
+    old, new = tmp_path / ".flowlocal", tmp_path / "Support" / "HushType"
+    old.mkdir()
+    (old / "history.jsonl").write_text("kept")
+    new.mkdir(parents=True)  # left behind empty, for example by an earlier build
+
+    assert migrate_legacy_dir(new, old) is True
+    assert (new / "history.jsonl").read_text() == "kept"
+    assert not old.exists()
+
+
 def test_migrate_does_nothing_without_an_old_folder(tmp_path):
     from hushtype.config import migrate_legacy_dir
 
