@@ -1,6 +1,6 @@
 import pytest
 
-from flowlocal import edits
+from hushtype import edits
 
 
 def fake_llm(reply):

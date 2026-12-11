@@ -1,5 +1,5 @@
-from flowlocal import config, style
-from flowlocal.context import is_common
+from hushtype import config, style
+from hushtype.context import is_common
 
 CATS = config.DEFAULTS["app_categories"]
 

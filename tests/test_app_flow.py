@@ -7,8 +7,8 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from flowlocal import app as appmod
-from flowlocal import config, context, paster, snippets
+from hushtype import app as appmod
+from hushtype import config, context, paster, snippets
 
 SPEECH = (np.random.default_rng(0).standard_normal(16000) * 0.1).astype(np.float32)
 QUIET = (np.random.default_rng(0).standard_normal(16000) * 0.002).astype(np.float32)
@@ -62,7 +62,7 @@ class Run:
         self.llm = OSError("Ollama not running")  # what the local model answers
         monkeypatch.setattr(appmod.edits, "_post_json", self._llm)
 
-        a = appmod.FlowLocalApp.__new__(appmod.FlowLocalApp)
+        a = appmod.HushTypeApp.__new__(appmod.HushTypeApp)
         a.cfg = copy.deepcopy(config.DEFAULTS)
         a.cleanup_item, a.polish_item = Item(True), Item(False)
         a.transcriber = FakeTranscriber()

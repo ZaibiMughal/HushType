@@ -6,7 +6,7 @@ from AppKit import (NSPanel, NSTextField, NSButton, NSFont, NSColor, NSMakeRect,
                     NSBackingStoreBuffered, NSFloatingWindowLevel, NSObject,
                     NSBezelStyleRounded)
 
-from flowlocal import permissions
+from hushtype import permissions
 
 _ROWS = [
     ("microphone", "Microphone", "Hear your voice while you hold the hotkey"),

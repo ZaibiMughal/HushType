@@ -1,6 +1,6 @@
 import pytest
 
-from flowlocal import formatter, polish
+from hushtype import formatter, polish
 
 PROFILES = {
     "whatsapp": {"aliases": ["whatsapp"], "prompt": "casual chat"},

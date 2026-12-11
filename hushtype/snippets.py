@@ -2,7 +2,8 @@
 keep it instead of pasting it, then later say "paste saved <description>" to
 find it by meaning and paste it.
 
-Each recording is a folder under ~/.flowlocal/snippets/ holding snippet.md
+Each recording is a folder under
+~/Library/Application Support/HushType/snippets/ holding snippet.md
 (a small header with title, date and keywords, then the text) and audio.wav.
 The files are the source of truth; index.json only caches search vectors and
 rebuilds itself when snippets are added, edited or deleted.
@@ -17,8 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
-from flowlocal import polish as _p  # reuse the Ollama HTTP helper
-from flowlocal.recordings import write_wav
+from hushtype import polish as _p  # reuse the Ollama HTTP helper
+from hushtype.recordings import write_wav
 
 EMBED_URL = "http://localhost:11434/api/embed"
 MAX_NAME_WORDS = 6

@@ -1,11 +1,11 @@
 """Generate status-bar template icons (SF Symbols) and the HushType app icon.
 
 Outputs:
-  flowlocal/resources/mic.png        - idle (template, adapts to menu bar theme)
-  flowlocal/resources/mic_rec.png    - recording (red dot, not template)
-  flowlocal/resources/mic_busy.png   - transcribing (template)
-  flowlocal/resources/mic_warn.png   - error (template)
-  flowlocal/resources/AppIcon.icns   - app bundle icon (gradient + mic)
+  hushtype/resources/mic.png        - idle (template, adapts to menu bar theme)
+  hushtype/resources/mic_rec.png    - recording (red dot, not template)
+  hushtype/resources/mic_busy.png   - transcribing (template)
+  hushtype/resources/mic_warn.png   - error (template)
+  hushtype/resources/AppIcon.icns   - app bundle icon (gradient + mic)
 """
 import subprocess
 from pathlib import Path
@@ -16,7 +16,7 @@ from AppKit import (NSImage, NSBitmapImageRep, NSGraphicsContext, NSColor,
                     NSImageSymbolConfiguration)
 from Foundation import NSMakeSize
 
-RES = Path(__file__).resolve().parent.parent / "flowlocal" / "resources"
+RES = Path(__file__).resolve().parent.parent / "hushtype" / "resources"
 RES.mkdir(parents=True, exist_ok=True)
 
 

@@ -10,7 +10,7 @@ and pasted over itself.
 """
 import re
 
-from flowlocal.polish import OLLAMA_URL, _post_json
+from hushtype.polish import OLLAMA_URL, _post_json
 
 _CORRECTION = re.compile(
     r"\b(?:no,? wait|wait,? no|sorry,? i mean[t]?|i mean[t]? to say|"

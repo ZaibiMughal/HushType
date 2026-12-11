@@ -1,6 +1,7 @@
 """Usage stats for the Home page: words dictated, speaking speed, time saved.
 
-Daily totals live in ~/.flowlocal/stats.json (history keeps only the last
+Daily totals live in ~/Library/Application Support/HushType/stats.json
+(history keeps only the last
 500 dictations, so lifetime totals need their own file). Only counts are
 stored, never text.
 """

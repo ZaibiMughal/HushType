@@ -1,4 +1,4 @@
-from flowlocal import paster
+from hushtype import paster
 
 
 def test_clipboard_set_and_get_roundtrip():

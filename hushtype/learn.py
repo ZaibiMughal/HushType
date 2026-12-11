@@ -14,7 +14,7 @@ import re
 import threading
 import time
 
-from flowlocal.context import is_common, soundex
+from hushtype.context import is_common, soundex
 
 WATCH_SEC = 30
 POLL_SEC = 1.0

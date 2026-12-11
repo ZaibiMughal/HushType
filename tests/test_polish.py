@@ -1,5 +1,5 @@
 import json
-from flowlocal import polish
+from hushtype import polish
 
 
 def test_polish_returns_rewritten_text(monkeypatch):

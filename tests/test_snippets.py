@@ -4,7 +4,7 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from flowlocal import snippets
+from hushtype import snippets
 
 SAVE = ["save this", "save it"]
 SAVE_AS = ["save as"]

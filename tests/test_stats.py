@@ -1,7 +1,7 @@
 import json
 from datetime import date
 
-from flowlocal import stats
+from hushtype import stats
 
 TODAY = date(2026, 12, 7)
 

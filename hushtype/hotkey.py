@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 import Quartz
 
-from flowlocal.tapstate import TapState
+from hushtype.tapstate import TapState
 
 _ESC = 53
 

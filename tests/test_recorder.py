@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from flowlocal.recorder import Recorder, SAMPLE_RATE
+from hushtype.recorder import Recorder, SAMPLE_RATE
 
 
 def _recorder(stream: str) -> Recorder:

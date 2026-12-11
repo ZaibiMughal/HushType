@@ -16,7 +16,7 @@ def spoken_wav(tmp_path_factory):
 
 
 def test_transcribes_known_speech(spoken_wav):
-    from flowlocal.transcriber import Transcriber
+    from hushtype.transcriber import Transcriber
     t = Transcriber("mlx-community/whisper-large-v3-turbo", "auto", "/nonexistent")
     t.warmup()
     text = t.transcribe(spoken_wav).lower()

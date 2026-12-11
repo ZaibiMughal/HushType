@@ -8,7 +8,7 @@ Do not open a public issue. You will get a reply within a week.
 
 ## What HushType stores
 
-- `~/.flowlocal/`: settings, dictation history, the last 5 recordings, saved
+- `~/Library/Application Support/HushType/`: settings, dictation history, the last 5 recordings, saved
   recordings and saved recordings.
 - `~/Library/Logs/HushType.log`: timings and sizes, never dictated text.
 

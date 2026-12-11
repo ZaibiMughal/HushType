@@ -1,6 +1,6 @@
 import threading
 
-from flowlocal import learn
+from hushtype import learn
 
 PASTED = "Deploy it on Versaul and ping Pria."
 

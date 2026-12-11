@@ -1,11 +1,12 @@
 # Architecture
 
-HushType is a menu bar app written in Python. `flowlocal/app.py`
-(`FlowLocalApp`, built on `rumps`) orchestrates everything; almost every
+HushType is a menu bar app written in Python. `hushtype/app.py`
+(`HushTypeApp`, built on `rumps`) orchestrates everything; almost every
 other module is small, pure and unit tested on its own.
 
-The Python package is called `flowlocal` and settings live in
-`~/.flowlocal/` for historical reasons; the product name is HushType.
+The Python package is `hushtype`. Data lives in
+`~/Library/Application Support/HushType/` (versions before 1.1 used
+`~/.flowlocal/`, which is moved there once on first launch).
 
 ## Threading model
 
@@ -37,7 +38,7 @@ This is the part that is easy to get wrong.
 
 ## Dictation pipeline
 
-`FlowLocalApp._process_inner`, in order:
+`HushTypeApp._process_inner`, in order:
 
 1. **Guards** (`guards.py`): drop recordings that are too short or truly
    silent, boost quiet audio to a normal level, and drop typical Whisper
@@ -86,7 +87,7 @@ LLM feature degrades gracefully when Ollama is not running.
 ## Storage
 
 ```
-~/.flowlocal/
+~/Library/Application Support/HushType/
   config.json        settings (shallow merged over config.DEFAULTS)
   dictionary.txt     terms for Whisper, one per line
   history.jsonl      last 500 dictations
@@ -116,7 +117,7 @@ started. The page is local only (a strict Content Security Policy, and
 navigation limited to the file), sets all data as text, and talks to the
 app through one script message handler. `build_state` assembles everything
 the page shows; each message is validated and applied through
-`FlowLocalApp.set_option` or a small app method, then fresh state is sent
+`HushTypeApp.set_option` or a small app method, then fresh state is sent
 back.
 
 ## Style and learning

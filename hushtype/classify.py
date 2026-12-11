@@ -1,7 +1,7 @@
 """Emotion + category tagging for notes via the local Ollama model."""
 import json
 
-from flowlocal import polish as _p  # reuse the Ollama HTTP helper
+from hushtype import polish as _p  # reuse the Ollama HTTP helper
 
 EMOTIONS = {"excited", "calm", "stressed", "frustrated", "neutral"}
 CATEGORIES = {"idea", "task", "reminder", "follow_up", "personal", "other"}

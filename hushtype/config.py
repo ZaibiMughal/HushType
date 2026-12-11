@@ -1,14 +1,17 @@
 import json
+import shutil
 from pathlib import Path
 
-CONFIG_DIR = Path.home() / ".flowlocal"
+CONFIG_DIR = Path.home() / "Library" / "Application Support" / "HushType"
+# Where versions before 1.1 kept everything; moved once by migrate_legacy_dir.
+LEGACY_DIR = Path.home() / ".flowlocal"
 
 DEFAULTS = {
     "hotkey": "alt_r",
     "model": "mlx-community/whisper-large-v3-turbo",
     "language": "auto",
     "cleanup": True,
-    "dictionary_path": "~/.flowlocal/dictionary.txt",
+    "dictionary_path": str(CONFIG_DIR / "dictionary.txt"),
     "min_duration_sec": 0.4,
     "clipboard_restore_delay_sec": 0.6,
     "sound_cues": True,
@@ -133,3 +136,31 @@ def load_config() -> dict:
 def save_config(cfg: dict) -> None:
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     _config_path().write_text(json.dumps(cfg, indent=2))
+
+
+def migrate_legacy_dir(new: Path = CONFIG_DIR, old: Path = LEGACY_DIR) -> bool:
+    """Move the pre-1.1 data folder to its new home, once.
+
+    Never overwrites: if the new folder already exists, or there is nothing
+    to move, it does nothing. Saved paths in config.json that pointed into the
+    old folder are rewritten to the new one. Returns True if it moved anything.
+    """
+    if new.exists() or not old.is_dir():
+        return False
+    new.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(old), str(new))
+    cfg_path = new / "config.json"
+    if cfg_path.exists():
+        try:
+            cfg = json.loads(cfg_path.read_text())
+        except (json.JSONDecodeError, OSError):
+            return True  # a corrupt config is left as it was; defaults apply
+        prefixes = (str(old), "~/" + old.name)
+        for key, value in cfg.items():
+            if isinstance(value, str):
+                for prefix in prefixes:
+                    if value == prefix or value.startswith(prefix + "/"):
+                        cfg[key] = str(new) + value[len(prefix):]
+                        break
+        cfg_path.write_text(json.dumps(cfg, indent=2))
+    return True

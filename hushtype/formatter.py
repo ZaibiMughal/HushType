@@ -3,7 +3,7 @@ gmail/notion/linear/linkedin) and the text is rewritten for that platform and
 copied to the clipboard — never pasted."""
 import re
 
-from flowlocal import polish as _p
+from hushtype import polish as _p
 
 
 class FormatError(Exception):

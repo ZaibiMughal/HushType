@@ -1,5 +1,5 @@
-from flowlocal import hotkey
-from flowlocal.transcriber import (MENU_LANGUAGES, Transcriber, is_supported,
+from hushtype import hotkey
+from hushtype.transcriber import (MENU_LANGUAGES, Transcriber, is_supported,
                                    language_name)
 
 

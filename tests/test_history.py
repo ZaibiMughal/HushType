@@ -1,5 +1,5 @@
 import json
-from flowlocal import history
+from hushtype import history
 
 
 def test_append_creates_file_and_entry(tmp_path):

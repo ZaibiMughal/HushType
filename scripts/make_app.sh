@@ -81,7 +81,7 @@ int main(void) {
         fprintf(stderr, "repo folder missing: $ROOT\n");
         return 1;
     }
-    char *args[] = {py, "-m", "flowlocal", 0};
+    char *args[] = {py, "-m", "hushtype", 0};
     pid_t pid; int status;
     if (posix_spawn(&pid, py, 0, 0, args, environ) != 0) {
         fprintf(stderr, "spawn failed: %s (%d)\n", strerror(errno), errno);
@@ -116,7 +116,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </dict></plist>
 EOF
 
-cp "$ROOT/flowlocal/resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
+cp "$ROOT/hushtype/resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 
 # Prefer a real Apple Development identity; fall back to ad-hoc signing.
 SIGN="$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/{print $2; exit}')"

@@ -1,5 +1,5 @@
-from flowlocal import classify
-from flowlocal import polish
+from hushtype import classify
+from hushtype import polish
 
 
 def test_valid_response_parsed(monkeypatch):

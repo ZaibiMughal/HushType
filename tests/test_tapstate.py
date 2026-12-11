@@ -1,4 +1,4 @@
-from flowlocal.tapstate import TapState
+from hushtype.tapstate import TapState
 
 
 def test_normal_hold_and_release_processes():

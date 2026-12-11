@@ -1,7 +1,7 @@
 import copy
 import json
 
-from flowlocal import config, stats, window
+from hushtype import config, stats, window
 
 
 def test_state_has_everything_the_page_shows(tmp_path):

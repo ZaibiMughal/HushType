@@ -1,6 +1,6 @@
 import pytest
 
-from flowlocal import vocab
+from hushtype import vocab
 
 
 @pytest.mark.parametrize("text, expected", [

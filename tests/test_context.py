@@ -1,4 +1,4 @@
-from flowlocal import context
+from hushtype import context
 
 
 def test_extract_terms_keeps_names_and_skips_ordinary_words():

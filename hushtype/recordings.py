@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from flowlocal.recorder import SAMPLE_RATE
+from hushtype.recorder import SAMPLE_RATE
 
 KEEP = 5
 

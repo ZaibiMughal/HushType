@@ -11,23 +11,23 @@ from pathlib import Path
 import rumps
 from PyObjCTools import AppHelper
 
-from flowlocal import (autostart, chooser, context, edits, focus,
+from hushtype import (autostart, chooser, context, edits, focus,
                        guards, history, learn, notes, permissions, recordings,
                        snippets, stats, style, vocab)
-from flowlocal.classify import classify
-from flowlocal.board import PermissionBoard
-from flowlocal.cleanup import apply_corrections, clean, parse_corrections
-from flowlocal.commands import extract_command
-from flowlocal.formatter import FormatError, extract_format_target, format_text
-from flowlocal.frontapp import TONE_PROMPTS, frontmost_app
-from flowlocal.config import CONFIG_DIR, load_config, save_config
-from flowlocal import hotkey as hotkeys
-from flowlocal.hotkey import HotkeyListener
-from flowlocal.overlay import Overlay
-from flowlocal.paster import paste_text, press_enter, set_clipboard
-from flowlocal.polish import polish
-from flowlocal.recorder import SAMPLE_RATE, Recorder
-from flowlocal.transcriber import (MENU_LANGUAGES, Transcriber, is_supported,
+from hushtype.classify import classify
+from hushtype.board import PermissionBoard
+from hushtype.cleanup import apply_corrections, clean, parse_corrections
+from hushtype.commands import extract_command
+from hushtype.formatter import FormatError, extract_format_target, format_text
+from hushtype.frontapp import TONE_PROMPTS, frontmost_app
+from hushtype.config import CONFIG_DIR, load_config, save_config
+from hushtype import hotkey as hotkeys
+from hushtype.hotkey import HotkeyListener
+from hushtype.overlay import Overlay
+from hushtype.paster import paste_text, press_enter, set_clipboard
+from hushtype.polish import polish
+from hushtype.recorder import SAMPLE_RATE, Recorder
+from hushtype.transcriber import (MENU_LANGUAGES, Transcriber, is_supported,
                                    language_name)
 
 RES = Path(__file__).resolve().parent / "resources"
@@ -123,7 +123,7 @@ def _play(sound: str) -> None:
     subprocess.Popen(["afplay", sound])
 
 
-class FlowLocalApp(rumps.App):
+class HushTypeApp(rumps.App):
     def __init__(self):
         super().__init__("HushType", icon=ICON_BUSY, template=True,
                          quit_button=rumps.MenuItem("Quit"))
@@ -653,7 +653,7 @@ class FlowLocalApp(rumps.App):
         _notify(f"Note saved · {tags['category']} · {tags['emotion']}")
 
     def _format_to_clipboard(self, text: str, target: str, duration: float):
-        from flowlocal.paster import set_clipboard
+        from hushtype.paster import set_clipboard
         self._status(f"Formatting for {target}…")
         prompt = self.cfg["format_profiles"][target]["prompt"].replace(
             "{name}", self.cfg["signature_name"] or "[Your name]")
@@ -773,7 +773,7 @@ class FlowLocalApp(rumps.App):
     # -- the HushType window ------------------------------------------------
     def open_window(self, page: str = "home"):
         """Main thread only."""
-        from flowlocal.window import MainWindow
+        from hushtype.window import MainWindow
         if self.main_window is None:
             self.main_window = MainWindow(self)
         self.main_window.show(page)
@@ -788,7 +788,7 @@ class FlowLocalApp(rumps.App):
         self.open_window("start")
 
     def window_state(self) -> dict:
-        from flowlocal.window import build_state
+        from hushtype.window import build_state
         return build_state(self.cfg, HISTORY_PATH, STATS_PATH)
 
     def save_dictionary(self, words: list[str]) -> None:
@@ -954,4 +954,4 @@ def main():
     # Accessory policy: menu-bar only. Never a Dock icon (or Python rocket),
     # even if bundle association fails.
     NSApplication.sharedApplication().setActivationPolicy_(1)
-    FlowLocalApp().run()
+    HushTypeApp().run()

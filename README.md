@@ -62,7 +62,7 @@ word limit, and nothing you say leaves your computer.
   seconds after pasting, only to spot a name you corrected. It counts key
   presses (never which keys) so it only learns changes you typed. Stats keep
   daily word counts only, never text.
-- Everything HushType stores is in `~/.flowlocal/` (settings, history, the
+- Everything HushType stores is in `~/Library/Application Support/HushType/` (settings, history, the
   last 5 recordings, saved recordings). The log at
   `~/Library/Logs/HushType.log` records timings and sizes, never your
   words.
@@ -232,7 +232,7 @@ someone else wrote.
 ### Saved recordings
 
 - **Save:** end a dictation with "save this". It gets a short title and
-  keywords and is kept in `~/.flowlocal/snippets/` as a folder with
+  keywords and is kept in `~/Library/Application Support/HushType/snippets/` as a folder with
   `snippet.md` (editable text) and `audio.wav`. End with "save as <name>" to
   name it yourself. The command has to start its own sentence, so "we should
   save as much as we can" is never captured.
@@ -244,7 +244,7 @@ someone else wrote.
 ## Settings
 
 The **Settings** page of the HushType window covers the common options and
-applies changes at once. Everything else is in `~/.flowlocal/config.json`
+applies changes at once. Everything else is in `~/Library/Application Support/HushType/config.json`
 (Settings, Advanced, **Open**); restart HushType after editing it by hand.
 Useful keys:
 
@@ -287,7 +287,7 @@ Useful keys:
 ## Uninstall
 
 ```bash
-rm -rf /Applications/HushType.app ~/.flowlocal
+rm -rf /Applications/HushType.app ~/Library/Application\ Support/HushType
 rm -f ~/Library/LaunchAgents/com.hushtype.app.plist
 rm -rf ~/.cache/huggingface/hub/models--mlx-community--whisper-*
 ```

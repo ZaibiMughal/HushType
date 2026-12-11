@@ -1,4 +1,4 @@
-from flowlocal.cleanup import clean
+from hushtype.cleanup import clean
 
 
 def test_removes_filler_words():
@@ -46,7 +46,7 @@ def test_cascading_leading_fillers():
 
 
 def test_apply_corrections_whole_word_case_insensitive():
-    from flowlocal.cleanup import apply_corrections
+    from hushtype.cleanup import apply_corrections
     m = {"superbase": "Supabase", "eps": "APIs"}
     assert apply_corrections("use the Superbase staging", m) == "use the Supabase staging"
     assert apply_corrections("add all EPS data", m) == "add all APIs data"
@@ -54,13 +54,13 @@ def test_apply_corrections_whole_word_case_insensitive():
 
 
 def test_parse_corrections_accepts_common_separators():
-    from flowlocal.cleanup import parse_corrections
+    from hushtype.cleanup import parse_corrections
     text = "vertical = virtual\nSuper Base -> Supabase\nhush type → HushType\n\nbroken line\n= nothing\n"
     assert parse_corrections(text) == {
         "vertical": "virtual", "super base": "Supabase", "hush type": "HushType"}
 
 
 def test_corrections_round_trip():
-    from flowlocal.cleanup import format_corrections, parse_corrections
+    from hushtype.cleanup import format_corrections, parse_corrections
     m = {"vertical": "virtual", "eps": "APIs"}
     assert parse_corrections(format_corrections(m)) == m

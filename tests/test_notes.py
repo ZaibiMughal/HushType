@@ -1,4 +1,4 @@
-from flowlocal.notes import extract_note
+from hushtype.notes import extract_note
 
 PHRASES = ["note to self", "take a note", "keep a note"]
 

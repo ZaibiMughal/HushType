@@ -22,9 +22,9 @@ from PyObjCTools import AppHelper
 from WebKit import (WKNavigationActionPolicyAllow, WKNavigationActionPolicyCancel,
                     WKUserContentController, WKWebView, WKWebViewConfiguration)
 
-from flowlocal import autostart, guards, permissions, stats
-from flowlocal import hotkey as hotkeys
-from flowlocal.transcriber import MENU_LANGUAGES, language_name
+from hushtype import autostart, guards, permissions, stats
+from hushtype import hotkey as hotkeys
+from hushtype.transcriber import MENU_LANGUAGES, language_name
 
 UI = Path(__file__).resolve().parent / "resources" / "ui" / "index.html"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
@@ -136,7 +136,7 @@ class _Bridge(NSObject):
 
 class MainWindow:
     def __init__(self, app):
-        self.app = app  # FlowLocalApp: owns config and applies every change
+        self.app = app  # HushTypeApp: owns config and applies every change
         self._bridge = _Bridge.alloc().initWithOwner_(self)
         controller = WKUserContentController.alloc().init()
         controller.addScriptMessageHandler_name_(self._bridge, "hushtype")

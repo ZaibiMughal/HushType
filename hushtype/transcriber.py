@@ -2,7 +2,7 @@ import numpy as np
 import mlx_whisper
 from mlx_whisper.tokenizer import LANGUAGES as WHISPER_LANGUAGES
 
-from flowlocal.guards import build_initial_prompt
+from hushtype.guards import build_initial_prompt
 
 # Shown in the Language menu. Whisper knows about 100 languages (any code in
 # WHISPER_LANGUAGES works); this is a short list of the most spoken ones.
