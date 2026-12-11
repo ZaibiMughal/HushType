@@ -14,7 +14,9 @@ Those terms are used twice:
 The screen text stays in memory for one dictation only. It is never logged,
 saved or sent anywhere. Reading it must not happen on the main thread.
 """
+
 import difflib
+import itertools
 import re
 from dataclasses import dataclass
 from functools import lru_cache
@@ -22,8 +24,8 @@ from pathlib import Path
 
 _AX_TIMEOUT_SEC = 0.5
 _AX_SUCCESS = 0
-TAIL_CHARS = 4000      # the most recent text is the most relevant
-MAX_TERMS = 25         # Whisper keeps only ~220 prompt tokens
+TAIL_CHARS = 4000  # the most recent text is the most relevant
+MAX_TERMS = 25  # Whisper keeps only ~220 prompt tokens
 _WORDS_FILE = Path("/usr/share/dict/words")
 
 _TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:[_-][A-Za-z0-9]+)*")
@@ -36,8 +38,9 @@ _JOIN = re.compile(r"^[ \t-]*$")
 def _common_words() -> frozenset[str]:
     """Ordinary English words, from the word list every Mac ships with."""
     try:
-        return frozenset(w.strip().lower()
-                         for w in _WORDS_FILE.read_text().splitlines())
+        return frozenset(
+            w.strip().lower() for w in _WORDS_FILE.read_text().splitlines()
+        )
     except OSError:
         return frozenset()
 
@@ -50,14 +53,17 @@ _SUFFIXES = ("s", "es", "ed", "d", "ing", "er", "ers", "ly", "ies", "ied")
 
 
 # everyday words newer than the system word list
-_MODERN = frozenset("""
-email emails inbox clipboard hotkey hotkeys website websites webpage homepage
-online offline app apps login logout signup username password passwords
-dashboard dashboards chatbot smartphone laptop upload uploads download
-downloads wifi emoji emojis blog blogs podcast podcasts timestamp checkbox
-dropdown toolbar sidebar popup screenshot screenshots desktop internet
-startup startups workflow workflows feedback onboarding livestream selfie
-""".split())
+_MODERN = frozenset(
+    (
+        "email emails inbox clipboard hotkey hotkeys website websites webpage "
+        "homepage online offline app apps login logout signup username "
+        "password passwords dashboard dashboards chatbot smartphone laptop "
+        "upload uploads download downloads wifi emoji emojis blog blogs "
+        "podcast podcasts timestamp checkbox dropdown toolbar sidebar popup "
+        "screenshot screenshots desktop internet startup startups workflow "
+        "workflows feedback onboarding livestream selfie"
+    ).split()
+)
 
 
 def is_common(word: str) -> bool:
@@ -68,10 +74,13 @@ def is_common(word: str) -> bool:
         return True
     for suffix in _SUFFIXES:
         if w.endswith(suffix) and len(w) - len(suffix) >= 3:
-            stem = w[:-len(suffix)]
-            if stem in common or stem + "e" in common \
-                    or (suffix.startswith("i") and stem + "y" in common) \
-                    or (len(stem) > 3 and stem[-1] == stem[-2] and stem[:-1] in common):
+            stem = w[: -len(suffix)]
+            if (
+                stem in common
+                or stem + "e" in common
+                or (suffix.startswith("i") and stem + "y" in common)
+                or (len(stem) > 3 and stem[-1] == stem[-2] and stem[:-1] in common)
+            ):
                 return True
     return False
 
@@ -104,8 +113,11 @@ def extract_terms(text: str, limit: int = MAX_TERMS) -> list[str]:
     return terms
 
 
-_SOUNDEX = {c: d for d, letters in enumerate(
-    ["aeiouyhw", "bfpv", "cgjkqsxz", "dt", "l", "mn", "r"]) for c in letters}
+_SOUNDEX = {
+    c: d
+    for d, letters in enumerate(["aeiouyhw", "bfpv", "cgjkqsxz", "dt", "l", "mn", "r"])
+    for c in letters
+}
 
 
 def soundex(word: str) -> str:
@@ -146,35 +158,43 @@ def snap(text: str, terms: list[str]) -> str:
     while i < len(words):
         match = None
         for n in (3, 2, 1):
-            run = words[i:i + n]
-            if len(run) < n or any(not _JOIN.match(text[a.end():b.start()])
-                                   for a, b in zip(run, run[1:])):
+            run = words[i : i + n]
+            if len(run) < n or any(
+                not _JOIN.match(text[a.end() : b.start()])
+                for a, b in itertools.pairwise(run)
+            ):
                 continue
-            spoken = text[run[0].start():run[-1].end()]
+            spoken = text[run[0].start() : run[-1].end()]
             k = _key(spoken)
             term = targets.get(k)
-            if term is None and n == 1 and len(k) >= 5 \
-                    and not is_common(spoken):
+            if term is None and n == 1 and len(k) >= 5 and not is_common(spoken):
                 close = difflib.get_close_matches(k, targets, n=1, cutoff=0.8)
                 if close and abs(len(close[0]) - len(k)) <= 2:
                     term = targets[close[0]]
                 else:  # sounds the same and is spelled similarly
                     code = soundex(k)
-                    alike = [t for t in targets if soundex(t) == code
-                             and abs(len(t) - len(k)) <= 2
-                             and difflib.SequenceMatcher(None, k, t).ratio() >= 0.6]
+                    alike = [
+                        t
+                        for t in targets
+                        if soundex(t) == code
+                        and abs(len(t) - len(k)) <= 2
+                        and difflib.SequenceMatcher(None, k, t).ratio() >= 0.6
+                    ]
                     if len(alike) == 1:
                         term = targets[alike[0]]
-            if term is not None:
-                if n == 1 and term.lower() == spoken.lower() \
-                        and is_common(spoken):
-                    term = None  # an ordinary word: keep the speaker's casing
+            if (
+                term is not None
+                and n == 1
+                and term.lower() == spoken.lower()
+                and is_common(spoken)
+            ):
+                term = None  # an ordinary word: keep the speaker's casing
             if term is not None:
                 match = (run, term)
                 break
         if match:
             run, term = match
-            out.append(text[last:run[0].start()])
+            out.append(text[last : run[0].start()])
             out.append(term)
             last = run[-1].end()
             i += len(run)
@@ -186,24 +206,26 @@ def snap(text: str, terms: list[str]) -> str:
 
 def _attr(element, name: str):
     import ApplicationServices as AX
+
     err, value = AX.AXUIElementCopyAttributeValue(element, name, None)
     return value if err == _AX_SUCCESS else None
 
 
 @dataclass(frozen=True)
 class Screen:
-    terms: tuple[str, ...] = ()   # distinctive words near the cursor
-    selection: str = ""           # selected text, only in an editable field
+    terms: tuple[str, ...] = ()  # distinctive words near the cursor
+    selection: str = ""  # selected text, only in an editable field
 
 
-_PAGE_NODES = 800        # web pages: how many accessibility nodes to visit
-_PAGE_BUDGET_SEC = 0.5   # and for how long, at most
+_PAGE_NODES = 800  # web pages: how many accessibility nodes to visit
+_PAGE_BUDGET_SEC = 0.5  # and for how long, at most
 
 
 def _page_text(window) -> str:
     """Visible text of a web page or web app (browsers, Electron apps), read
     from its accessibility tree within a small node and time budget."""
     import time
+
     deadline = time.monotonic() + _PAGE_BUDGET_SEC
     stack, seen, parts, area = [window], 0, [], None
     while stack and seen < _PAGE_NODES and time.monotonic() < deadline:
@@ -228,6 +250,7 @@ def _read() -> tuple[str, str, str]:
     frontmost app. Empty strings for anything unavailable."""
     import ApplicationServices as AX
     from AppKit import NSWorkspace
+
     app = NSWorkspace.sharedWorkspace().frontmostApplication()
     if app is None:
         return "", "", ""
@@ -254,7 +277,8 @@ def _read() -> tuple[str, str, str]:
         # a selection counts only where it can be typed over (not in a
         # terminal's scrollback, for example)
         err, settable = AX.AXUIElementIsAttributeSettable(
-            element, "AXSelectedText", None)
+            element, "AXSelectedText", None
+        )
         if err == _AX_SUCCESS and settable:
             picked = _attr(element, "AXSelectedText")
             if isinstance(picked, str):

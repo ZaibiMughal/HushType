@@ -1,7 +1,8 @@
 import re
 
-_FILLERS = re.compile(r"(,\s*)?\b(?:u+m+|u+h+|erm+|hmm+|you know|i mean)\b([,.])?\s*",
-                      re.IGNORECASE)
+_FILLERS = re.compile(
+    r"(,\s*)?\b(?:u+m+|u+h+|erm+|hmm+|you know|i mean)\b([,.])?\s*", re.IGNORECASE
+)
 
 
 def _drop_filler(m: re.Match) -> str:
@@ -11,9 +12,12 @@ def _drop_filler(m: re.Match) -> str:
     if lead and trail == ",":
         return ", "  # filler between clauses: keep the clause comma
     return " "
+
+
 _REPEATS = re.compile(r"\b([A-Za-z']+)(\s+\1\b)+", re.IGNORECASE)
-_LEADING_SO_LIKE = re.compile(r"(?:(?<=^)|(?<=[.!?]\s))(?:so|like)\b,?\s+",
-                              re.IGNORECASE)
+_LEADING_SO_LIKE = re.compile(
+    r"(?:(?<=^)|(?<=[.!?]\s))(?:so|like)\b,?\s+", re.IGNORECASE
+)
 _SPACE_BEFORE_PUNCT = re.compile(r"\s+([,.!?;:])")
 _MULTI_SPACE = re.compile(r"[ \t]{2,}")
 _SENTENCE_STARTS = re.compile(r"(^|[.!?]\s+)([a-z])")
@@ -23,8 +27,9 @@ def apply_corrections(text: str, corrections: dict[str, str]) -> str:
     """Deterministic whole-word fixes for words Whisper habitually mishears
     (e.g. 'superbase' -> 'Supabase'). Case-insensitive, user-editable."""
     for wrong, right in corrections.items():
-        text = re.sub(r"\b" + re.escape(wrong) + r"\b", right, text,
-                      flags=re.IGNORECASE)
+        text = re.sub(
+            r"\b" + re.escape(wrong) + r"\b", right, text, flags=re.IGNORECASE
+        )
     return text
 
 

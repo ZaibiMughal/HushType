@@ -1,4 +1,5 @@
 """Frontmost-app detection, and the AI polish instruction for each tone."""
+
 from AppKit import NSWorkspace
 
 TONE_PROMPTS = {
@@ -14,4 +15,3 @@ def frontmost_app() -> str:
     if app is None:
         return ""
     return f"{app.localizedName() or ''} {app.bundleIdentifier() or ''}".lower()
-

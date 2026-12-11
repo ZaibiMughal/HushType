@@ -36,11 +36,25 @@ def test_speed_and_time_saved(tmp_path):
 
 def test_seed_from_history_skips_tagged_entries(tmp_path):
     h = tmp_path / "history.jsonl"
-    h.write_text("\n".join(json.dumps(e) for e in [
-        {"ts": "2026-12-07T10:00:00+00:00", "text": "hello there", "duration_sec": 1},
-        {"ts": "2026-12-07T11:00:00+00:00", "text": "[NOTE] buy milk", "duration_sec": 1},
-        {"ts": "bad", "text": "x"},
-    ]) + "\n")
+    h.write_text(
+        "\n".join(
+            json.dumps(e)
+            for e in [
+                {
+                    "ts": "2026-12-07T10:00:00+00:00",
+                    "text": "hello there",
+                    "duration_sec": 1,
+                },
+                {
+                    "ts": "2026-12-07T11:00:00+00:00",
+                    "text": "[NOTE] buy milk",
+                    "duration_sec": 1,
+                },
+                {"ts": "bad", "text": "x"},
+            ]
+        )
+        + "\n"
+    )
     p = tmp_path / "stats.json"
     stats.seed_from_history(p, h)
     assert stats.summary(p, today=TODAY)["total_words"] == 2

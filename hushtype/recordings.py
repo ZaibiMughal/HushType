@@ -1,5 +1,6 @@
 """Keeps the last few recordings on disk so a dictation can be transcribed
 again if anything goes wrong after the key is released."""
+
 import time
 import wave
 from pathlib import Path

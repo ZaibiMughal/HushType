@@ -1,5 +1,6 @@
 """Voice notes: dictations starting with a note phrase are kept in the local
 history (category and emotion tagged) instead of being pasted."""
+
 import re
 
 
@@ -17,6 +18,6 @@ def extract_note(text: str, phrases: list[str]) -> str | None:
             return ""
         m = re.match(re.escape(p) + r"[\s,.:;–—-]+", low)
         if m:
-            body = stripped[m.end():].strip()
+            body = stripped[m.end() :].strip()
             return body[:1].upper() + body[1:] if body else ""
     return None

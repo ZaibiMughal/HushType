@@ -9,15 +9,19 @@ def fake_llm(reply):
         if isinstance(reply, Exception):
             raise reply
         return {"response": reply}
+
     return post
 
 
-@pytest.mark.parametrize("text", [
-    "Let's meet Tuesday, no wait, Wednesday.",
-    "Send it to Sara, sorry, I mean Priya.",
-    "The price is 500, actually make that 600.",
-    "Book it for Monday. Scratch that, Friday.",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Let's meet Tuesday, no wait, Wednesday.",
+        "Send it to Sara, sorry, I mean Priya.",
+        "The price is 500, actually make that 600.",
+        "Book it for Monday. Scratch that, Friday.",
+    ],
+)
 def test_detects_spoken_corrections(text):
     assert edits.has_self_correction(text)
 
@@ -29,16 +33,17 @@ def test_plain_text_is_not_sent_to_the_model(monkeypatch):
 
 
 def test_correction_applied(monkeypatch):
-    monkeypatch.setattr(edits, "_post_json",
-                        fake_llm("Let's meet on Wednesday at 3."))
-    assert edits.fix_self_corrections(
-        "Let's meet on Tuesday, no wait, Wednesday at 3.", "m", 1) == \
-        "Let's meet on Wednesday at 3."
+    monkeypatch.setattr(edits, "_post_json", fake_llm("Let's meet on Wednesday at 3."))
+    assert (
+        edits.fix_self_corrections(
+            "Let's meet on Tuesday, no wait, Wednesday at 3.", "m", 1
+        )
+        == "Let's meet on Wednesday at 3."
+    )
 
 
 def test_correction_rejected_when_the_model_invents_words(monkeypatch):
-    monkeypatch.setattr(edits, "_post_json",
-                        fake_llm("The price is sixty dollars."))
+    monkeypatch.setattr(edits, "_post_json", fake_llm("The price is sixty dollars."))
     text = "The price is 500, actually make that 600 dollars."
     assert edits.fix_self_corrections(text, "m", 1) == text
 
@@ -49,20 +54,31 @@ def test_correction_kept_as_is_when_ollama_is_down(monkeypatch):
     assert edits.fix_self_corrections(text, "m", 1) == text
 
 
-@pytest.mark.parametrize("text", [
-    "Make this shorter.", "Rewrite it in a friendly tone.",
-    "Translate to Urdu.", "Please summarize this.",
-    "Can you make it more formal?", "Turn this into bullet points.",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Make this shorter.",
+        "Rewrite it in a friendly tone.",
+        "Translate to Urdu.",
+        "Please summarize this.",
+        "Can you make it more formal?",
+        "Turn this into bullet points.",
+    ],
+)
 def test_edit_instructions(text):
     assert edits.is_edit_instruction(text)
 
 
-@pytest.mark.parametrize("text", [
-    "Make sure you bring it tomorrow.", "Make the call at 5.",
-    "I will send the report tomorrow.", "",
-    "Rewrite " + "word " * 40,
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Make sure you bring it tomorrow.",
+        "Make the call at 5.",
+        "I will send the report tomorrow.",
+        "",
+        "Rewrite " + "word " * 40,
+    ],
+)
 def test_not_edit_instructions(text):
     assert not edits.is_edit_instruction(text)
 
@@ -70,8 +86,9 @@ def test_not_edit_instructions(text):
 def test_apply_edit_returns_the_rewrite(monkeypatch):
     post = fake_llm('"Short version."')
     monkeypatch.setattr(edits, "_post_json", post)
-    assert edits.apply_edit("A long text.", "make it shorter", "m", 1) == \
-        "Short version."
+    assert (
+        edits.apply_edit("A long text.", "make it shorter", "m", 1) == "Short version."
+    )
     assert "make it shorter" in post.prompt and "A long text." in post.prompt
 
 

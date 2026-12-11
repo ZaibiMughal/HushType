@@ -1,7 +1,13 @@
 """Small picker shown when a "paste saved" search has no clear winner, so the
 wrong recording is never pasted silently."""
-from AppKit import (NSAlert, NSAlertFirstButtonReturn, NSApplication,
-                    NSFloatingWindowLevel, NSRunningApplication)
+
+from AppKit import (
+    NSAlert,
+    NSAlertFirstButtonReturn,
+    NSApplication,
+    NSFloatingWindowLevel,
+    NSRunningApplication,
+)
 
 
 def ask(question: str, options: list[str]) -> int | None:
@@ -10,7 +16,8 @@ def ask(question: str, options: list[str]) -> int | None:
     alert = NSAlert.alloc().init()
     alert.setMessageText_(question)
     alert.setInformativeText_(
-        "\n\n".join(f"{i}.  {text}" for i, text in enumerate(options, 1)))
+        "\n\n".join(f"{i}.  {text}" for i, text in enumerate(options, 1))
+    )
     # NSAlert lays buttons out right to left, so add them backwards to read
     # "1 2 3 Cancel" from the left
     alert.addButtonWithTitle_("Cancel").setKeyEquivalent_("\x1b")

@@ -5,22 +5,36 @@ The pages are a local HTML file (resources/ui/index.html) shown in a
 WKWebView; nothing is loaded from the internet. The page talks to the app
 through one message handler and gets state back as JSON. Main thread only.
 """
+
 import json
 import threading
 import urllib.request
-from urllib.parse import urlparse
 from pathlib import Path
+from urllib.parse import urlparse
 
 import objc
-
-from AppKit import (NSApp, NSBackingStoreBuffered, NSMakeRect, NSMenu,
-                    NSMenuItem, NSObject, NSWindow, NSWindowStyleMaskClosable,
-                    NSWindowStyleMaskMiniaturizable, NSWindowStyleMaskResizable,
-                    NSWindowStyleMaskTitled)
+from AppKit import (
+    NSApp,
+    NSBackingStoreBuffered,
+    NSMakeRect,
+    NSMenu,
+    NSMenuItem,
+    NSObject,
+    NSWindow,
+    NSWindowStyleMaskClosable,
+    NSWindowStyleMaskMiniaturizable,
+    NSWindowStyleMaskResizable,
+    NSWindowStyleMaskTitled,
+)
 from Foundation import NSURL
 from PyObjCTools import AppHelper
-from WebKit import (WKNavigationActionPolicyAllow, WKNavigationActionPolicyCancel,
-                    WKUserContentController, WKWebView, WKWebViewConfiguration)
+from WebKit import (
+    WKNavigationActionPolicyAllow,
+    WKNavigationActionPolicyCancel,
+    WKUserContentController,
+    WKWebView,
+    WKWebViewConfiguration,
+)
 
 from hushtype import autostart, guards, permissions, stats
 from hushtype import hotkey as hotkeys
@@ -31,9 +45,20 @@ VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
 RECENT = 40
 # sites the page may open in the browser
 _OPENABLE_HOSTS = ("ollama.com", "github.com")
-_SETTING_KEYS = ("hotkey", "language", "sound_cues", "show_overlay", "fast_mode",
-                 "translate", "cleanup", "context_awareness", "self_corrections",
-                 "command_mode", "polish", "learn_from_edits")
+_SETTING_KEYS = (
+    "hotkey",
+    "language",
+    "sound_cues",
+    "show_overlay",
+    "fast_mode",
+    "translate",
+    "cleanup",
+    "context_awareness",
+    "self_corrections",
+    "command_mode",
+    "polish",
+    "learn_from_edits",
+)
 
 
 def _recent(history_path: Path) -> list[dict]:
@@ -45,8 +70,13 @@ def _recent(history_path: Path) -> list[dict]:
             entry = json.loads(line)
         except json.JSONDecodeError:
             continue
-        out.append({"ts": entry.get("ts", ""), "text": entry.get("text", ""),
-                    "seconds": entry.get("duration_sec", 0)})
+        out.append(
+            {
+                "ts": entry.get("ts", ""),
+                "text": entry.get("text", ""),
+                "seconds": entry.get("duration_sec", 0),
+            }
+        )
         if len(out) >= RECENT:
             break
     return out
@@ -56,8 +86,9 @@ def build_state(cfg: dict, history_path: Path, stats_path: Path) -> dict:
     """Everything the page shows, as plain JSON data."""
     languages = [{"code": c, "name": n} for c, n in MENU_LANGUAGES]
     if cfg["language"] not in (c for c, _ in MENU_LANGUAGES):
-        languages.append({"code": cfg["language"],
-                          "name": language_name(cfg["language"])})
+        languages.append(
+            {"code": cfg["language"], "name": language_name(cfg["language"])}
+        )
     try:
         version = VERSION_FILE.read_text().strip()
     except OSError:
@@ -81,8 +112,9 @@ def build_state(cfg: dict, history_path: Path, stats_path: Path) -> dict:
 
 def ollama_running() -> bool:
     try:
-        with urllib.request.urlopen("http://localhost:11434/api/tags",
-                                    timeout=1) as resp:
+        with urllib.request.urlopen(
+            "http://localhost:11434/api/tags", timeout=1
+        ) as resp:
             json.loads(resp.read())
         return True
     except Exception:
@@ -95,10 +127,14 @@ def install_edit_menu() -> None:
     if NSApp().mainMenu() is not None:
         return
     main, edit = NSMenu.alloc().init(), NSMenu.alloc().initWithTitle_("Edit")
-    for title, action, key in [("Undo", "undo:", "z"), ("Redo", "redo:", "Z"),
-                               ("Cut", "cut:", "x"), ("Copy", "copy:", "c"),
-                               ("Paste", "paste:", "v"),
-                               ("Select All", "selectAll:", "a")]:
+    for title, action, key in [
+        ("Undo", "undo:", "z"),
+        ("Redo", "redo:", "Z"),
+        ("Cut", "cut:", "x"),
+        ("Copy", "copy:", "c"),
+        ("Paste", "paste:", "v"),
+        ("Select All", "selectAll:", "a"),
+    ]:
         edit.addItemWithTitle_action_keyEquivalent_(title, action, key)
     holder = NSMenuItem.alloc().init()
     holder.setSubmenu_(edit)
@@ -128,10 +164,14 @@ class _Bridge(NSObject):
         self.owner.handle(body)
 
     def webView_decidePolicyForNavigationAction_decisionHandler_(
-            self, webview, action, handler):
+        self, webview, action, handler
+    ):
         url = action.request().URL()
-        handler(WKNavigationActionPolicyAllow if url is not None and url.isFileURL()
-                else WKNavigationActionPolicyCancel)
+        handler(
+            WKNavigationActionPolicyAllow
+            if url is not None and url.isFileURL()
+            else WKNavigationActionPolicyCancel
+        )
 
 
 class MainWindow:
@@ -144,14 +184,19 @@ class MainWindow:
         config.setUserContentController_(controller)
         self._window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(0, 0, 980, 680),
-            NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
-            | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable,
-            NSBackingStoreBuffered, False)
+            NSWindowStyleMaskTitled
+            | NSWindowStyleMaskClosable
+            | NSWindowStyleMaskMiniaturizable
+            | NSWindowStyleMaskResizable,
+            NSBackingStoreBuffered,
+            False,
+        )
         self._window.setTitle_("HushType")
         self._window.setMinSize_((760, 520))
         self._window.setReleasedWhenClosed_(False)
         self._web = WKWebView.alloc().initWithFrame_configuration_(
-            self._window.contentView().bounds(), config)
+            self._window.contentView().bounds(), config
+        )
         self._web.setAutoresizingMask_(18)  # width and height follow the window
         self._web.setNavigationDelegate_(self._bridge)
         self._window.contentView().addSubview_(self._web)
@@ -159,7 +204,9 @@ class MainWindow:
         self._page = "home"
         self._loaded = False
         url = NSURL.fileURLWithPath_(str(UI))
-        self._web.loadFileURL_allowingReadAccessToURL_(url, url.URLByDeletingLastPathComponent())
+        self._web.loadFileURL_allowingReadAccessToURL_(
+            url, url.URLByDeletingLastPathComponent()
+        )
 
     # -- showing ------------------------------------------------------------
     def show(self, page: str = "home"):
@@ -175,7 +222,7 @@ class MainWindow:
         return bool(self._window.isVisible())
 
     def _send(self, payload: dict):
-        js = "window.hushtype && window.hushtype.receive(%s)" % json.dumps(payload)
+        js = f"window.hushtype && window.hushtype.receive({json.dumps(payload)})"
         self._web.evaluateJavaScript_completionHandler_(js, None)
 
     def push_state(self):
@@ -183,8 +230,11 @@ class MainWindow:
         threading.Thread(target=self._push_slow_checks, daemon=True).start()
 
     def _push_slow_checks(self):
-        payload = {"type": "checks", "ollama": ollama_running(),
-                   "permissions": permissions.status()}
+        payload = {
+            "type": "checks",
+            "ollama": ollama_running(),
+            "permissions": permissions.status(),
+        }
         AppHelper.callAfter(self._send, payload)
 
     # -- messages from the page ----------------------------------------------
@@ -196,20 +246,25 @@ class MainWindow:
             self._send({"type": "navigate", "page": self._page})
         elif action == "refresh":
             pass
-        elif action == "set" and msg.get("key") in _SETTING_KEYS + ("autostart",):
+        elif action == "set" and msg.get("key") in (*_SETTING_KEYS, "autostart"):
             app.set_option(msg["key"], msg.get("value"))
         elif action == "style" and isinstance(msg.get("styles"), dict):
             app.set_option("styles", {str(k): str(v) for k, v in msg["styles"].items()})
         elif action == "dictionary" and isinstance(msg.get("words"), list):
             app.save_dictionary([str(w) for w in msg["words"]])
         elif action == "corrections" and isinstance(msg.get("corrections"), dict):
-            app.set_option("corrections", {str(k).lower(): str(v)
-                                           for k, v in msg["corrections"].items()})
+            app.set_option(
+                "corrections",
+                {str(k).lower(): str(v) for k, v in msg["corrections"].items()},
+            )
         elif action == "copy":
             app.copy_text(str(msg.get("text", "")))
             return
         elif action == "permission" and msg.get("key") in (
-                "microphone", "input_monitoring", "accessibility"):
+            "microphone",
+            "input_monitoring",
+            "accessibility",
+        ):
             permissions.open_settings(msg["key"])
             if msg["key"] == "microphone":
                 permissions.request_microphone()

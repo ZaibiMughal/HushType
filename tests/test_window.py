@@ -11,9 +11,19 @@ def test_state_has_everything_the_page_shows(tmp_path):
     cfg["dictionary_path"] = str(d)
     cfg["corrections"] = {"versal": "Vercel"}
     h = tmp_path / "history.jsonl"
-    h.write_text("\n".join(json.dumps({"ts": f"2026-12-07T10:0{i}:00+00:00",
-                                       "text": f"line {i}", "duration_sec": 1})
-                           for i in range(3)) + "\n")
+    h.write_text(
+        "\n".join(
+            json.dumps(
+                {
+                    "ts": f"2026-12-07T10:0{i}:00+00:00",
+                    "text": f"line {i}",
+                    "duration_sec": 1,
+                }
+            )
+            for i in range(3)
+        )
+        + "\n"
+    )
     s = tmp_path / "stats.json"
     stats.record(s, "hello there", 1.0)
     state = window.build_state(cfg, h, s)
@@ -46,7 +56,7 @@ class FakeApp:
         self.calls = []
 
     def __getattr__(self, name):
-        return lambda *a: self.calls.append((name,) + a)
+        return lambda *a: self.calls.append((name, *a))
 
 
 def bridge():

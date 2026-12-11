@@ -1,18 +1,21 @@
 """Permission status checks, prompts, and System Settings deep links."""
+
 import ctypes
 import subprocess
 
 import Quartz
 from AVFoundation import AVCaptureDevice, AVMediaTypeAudio
 
+_PANE = "x-apple.systempreferences:com.apple.preference.security?Privacy_"
 _SETTINGS = {
-    "microphone": "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
-    "input_monitoring": "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
-    "accessibility": "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+    "microphone": _PANE + "Microphone",
+    "input_monitoring": _PANE + "ListenEvent",
+    "accessibility": _PANE + "Accessibility",
 }
 
 _APPSERVICES = ctypes.CDLL(
-    "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
+    "/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices"
+)
 _APPSERVICES.AXIsProcessTrusted.restype = ctypes.c_bool
 
 
@@ -50,7 +53,8 @@ def all_granted() -> bool:
 
 def request_microphone() -> None:
     AVCaptureDevice.requestAccessForMediaType_completionHandler_(
-        AVMediaTypeAudio, lambda ok: None)
+        AVMediaTypeAudio, lambda ok: None
+    )
 
 
 def open_settings(which: str) -> None:

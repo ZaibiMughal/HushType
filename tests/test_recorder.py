@@ -1,16 +1,18 @@
 """Recorder runs the microphone in a helper process, so a CoreAudio deadlock
 can be cleared by killing the helper. These tests use real helper processes
 with fake streams (tests/fake_streams.py)."""
+
 import time
 
 import pytest
 
-from hushtype.recorder import Recorder, SAMPLE_RATE
+from hushtype.recorder import SAMPLE_RATE, Recorder
 
 
 def _recorder(stream: str) -> Recorder:
-    return Recorder(stream_factory=f"fake_streams:{stream}",
-                    start_timeout=2.0, stop_timeout=0.5)
+    return Recorder(
+        stream_factory=f"fake_streams:{stream}", start_timeout=2.0, stop_timeout=0.5
+    )
 
 
 @pytest.fixture
@@ -36,9 +38,11 @@ def test_records_and_returns_audio(recorders):
 
 def test_helper_is_reused_between_healthy_recordings(recorders):
     r = recorders("OkStream")
-    r.start(); r.stop()
+    r.start()
+    r.stop()
     pid = r.helper_pid
-    r.start(); r.stop()
+    r.start()
+    r.stop()
     assert r.helper_pid == pid
 
 
@@ -48,15 +52,16 @@ def test_deadlocked_stop_keeps_audio_and_replaces_helper(recorders):
     old_pid = r.helper_pid
     t0 = time.monotonic()
     audio = r.stop()
-    assert time.monotonic() - t0 < 2.0   # did not wait forever
-    assert audio.shape == (320,)          # the dictation is kept
+    assert time.monotonic() - t0 < 2.0  # did not wait forever
+    assert audio.shape == (320,)  # the dictation is kept
     assert r.last_stop_hung is True
-    assert r.helper_pid != old_pid        # fresh helper, clean microphone
+    assert r.helper_pid != old_pid  # fresh helper, clean microphone
 
 
 def test_recording_works_again_after_a_deadlock(recorders):
     r = recorders("HangOnStop")
-    r.start(); r.stop()                   # deadlocks, helper replaced
+    r.start()
+    r.stop()  # deadlocks, helper replaced
     r.start()
     assert r.stop().shape == (320,)
 
@@ -66,13 +71,15 @@ def test_hung_start_raises_instead_of_freezing(recorders):
     t0 = time.monotonic()
     with pytest.raises(RuntimeError):
         r.start()
-    assert time.monotonic() - t0 < 6.0    # two bounded attempts, then give up
+    assert time.monotonic() - t0 < 6.0  # two bounded attempts, then give up
 
 
 def test_crashed_helper_is_respawned(recorders):
     r = recorders("OkStream")
-    r.start(); r.stop()
-    r._proc.kill(); r._proc.join()
+    r.start()
+    r.stop()
+    r._proc.kill()
+    r._proc.join()
     r.start()
     assert r.stop().shape == (320,)
 

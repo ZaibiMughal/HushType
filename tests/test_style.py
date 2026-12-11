@@ -7,8 +7,10 @@ CATS = config.DEFAULTS["app_categories"]
 def test_categories_from_app_and_window_title():
     assert style.category_for("whatsapp net.whatsapp.whatsapp", "", CATS) == "personal"
     assert style.category_for("mail com.apple.mail", "", CATS) == "email"
-    assert style.category_for("google chrome com.google.chrome",
-                              "Inbox (3) - Gmail", CATS) == "email"
+    assert (
+        style.category_for("google chrome com.google.chrome", "Inbox (3) - Gmail", CATS)
+        == "email"
+    )
     assert style.category_for("slack com.tinyspeck.slackmacgap", "", CATS) == "work"
     assert style.category_for("cursor com.todesktop.cursor", "", CATS) == "code"
     assert style.category_for("figma com.figma.desktop", "Design", CATS) == "other"
@@ -25,9 +27,12 @@ def test_casual_drops_only_the_final_period():
 
 
 def test_very_casual_lowercases_sentence_starts_but_not_names():
-    assert style.apply("Sure. See you at 5. Priya is coming too.",
-                       "very_casual", is_common) == \
-        "sure. see you at 5. Priya is coming too"
+    assert (
+        style.apply(
+            "Sure. See you at 5. Priya is coming too.", "very_casual", is_common
+        )
+        == "sure. see you at 5. Priya is coming too"
+    )
     assert style.apply("I'm in. Thanks!", "very_casual", is_common) == "I'm in. thanks!"
 
 

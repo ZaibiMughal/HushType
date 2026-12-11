@@ -1,4 +1,5 @@
 import json
+
 from hushtype import history
 
 

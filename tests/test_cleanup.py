@@ -10,8 +10,10 @@ def test_removes_filler_without_commas():
 
 
 def test_removes_you_know_and_i_mean():
-    assert clean("It works, you know, really well, I mean, very well.") == \
-        "It works, really well, very well."
+    assert (
+        clean("It works, you know, really well, I mean, very well.")
+        == "It works, really well, very well."
+    )
 
 
 def test_collapses_immediate_word_repeats():
@@ -28,7 +30,9 @@ def test_keeps_so_and_like_mid_sentence():
 
 
 def test_fixes_spacing_and_capitalization():
-    assert clean("hello world .  next sentence here") == "Hello world. Next sentence here"
+    assert (
+        clean("hello world .  next sentence here") == "Hello world. Next sentence here"
+    )
 
 
 def test_urdu_passthrough_unchanged():
@@ -42,25 +46,39 @@ def test_empty_and_whitespace():
 
 
 def test_cascading_leading_fillers():
-    assert clean("So like tell the client we are ready.") == "Tell the client we are ready."
+    assert (
+        clean("So like tell the client we are ready.")
+        == "Tell the client we are ready."
+    )
 
 
 def test_apply_corrections_whole_word_case_insensitive():
     from hushtype.cleanup import apply_corrections
+
     m = {"superbase": "Supabase", "eps": "APIs"}
-    assert apply_corrections("use the Superbase staging", m) == "use the Supabase staging"
+    assert (
+        apply_corrections("use the Superbase staging", m) == "use the Supabase staging"
+    )
     assert apply_corrections("add all EPS data", m) == "add all APIs data"
     assert apply_corrections("keepsake steps", m) == "keepsake steps"  # no partial hits
 
 
 def test_parse_corrections_accepts_common_separators():
     from hushtype.cleanup import parse_corrections
-    text = "vertical = virtual\nSuper Base -> Supabase\nhush type → HushType\n\nbroken line\n= nothing\n"
+
+    text = (
+        "vertical = virtual\nSuper Base -> Supabase\nhush type → HushType\n"
+        "\nbroken line\n= nothing\n"
+    )
     assert parse_corrections(text) == {
-        "vertical": "virtual", "super base": "Supabase", "hush type": "HushType"}
+        "vertical": "virtual",
+        "super base": "Supabase",
+        "hush type": "HushType",
+    }
 
 
 def test_corrections_round_trip():
     from hushtype.cleanup import format_corrections, parse_corrections
+
     m = {"vertical": "virtual", "eps": "APIs"}
     assert parse_corrections(format_corrections(m)) == m

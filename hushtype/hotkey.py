@@ -5,6 +5,7 @@ macOS asserts must run on the main dispatch queue -> SIGTRAP crash when run
 as an app bundle. A listen-only CGEventTap reads raw keycodes, never touches
 those APIs, and delivers events on the main run loop.
 """
+
 import time
 from collections.abc import Callable
 
@@ -24,8 +25,11 @@ _MODIFIERS = {
 }
 
 LABELS = {
-    "alt_r": "Right Option", "alt_l": "Left Option", "cmd_r": "Right Command",
-    "ctrl_r": "Right Control", "fn": "Fn (Globe)",
+    "alt_r": "Right Option",
+    "alt_l": "Left Option",
+    "cmd_r": "Right Command",
+    "ctrl_r": "Right Control",
+    "fn": "Fn (Globe)",
 }
 
 
@@ -43,8 +47,10 @@ class HotkeyListener:
 
     def __init__(self, hotkey_name: str, on_action: Callable[[str], None]):
         if hotkey_name not in _MODIFIERS:
-            raise ValueError(f"unsupported hotkey {hotkey_name!r}; "
-                             f"choose one of {sorted(_MODIFIERS)}")
+            raise ValueError(
+                f"unsupported hotkey {hotkey_name!r}; "
+                f"choose one of {sorted(_MODIFIERS)}"
+            )
         self._keycode, self._flagmask = _MODIFIERS[hotkey_name]
         self._on_action = on_action
         self._state = TapState()
@@ -63,7 +69,8 @@ class HotkeyListener:
     def _callback(self, proxy, type_, event, refcon):
         if type_ == Quartz.kCGEventFlagsChanged:
             keycode = Quartz.CGEventGetIntegerValueField(
-                event, Quartz.kCGKeyboardEventKeycode)
+                event, Quartz.kCGKeyboardEventKeycode
+            )
             if keycode == self._keycode:
                 pressed = bool(Quartz.CGEventGetFlags(event) & self._flagmask)
                 if pressed and not self._down:
@@ -75,11 +82,14 @@ class HotkeyListener:
         elif type_ == Quartz.kCGEventKeyDown:
             _KEYSTROKES[0] += 1  # a count only; which keys is never kept
             keycode = Quartz.CGEventGetIntegerValueField(
-                event, Quartz.kCGKeyboardEventKeycode)
+                event, Quartz.kCGKeyboardEventKeycode
+            )
             if keycode == _ESC:
                 self._emit(self._state.cancel())
-        elif type_ in (Quartz.kCGEventTapDisabledByTimeout,
-                       Quartz.kCGEventTapDisabledByUserInput):
+        elif type_ in (
+            Quartz.kCGEventTapDisabledByTimeout,
+            Quartz.kCGEventTapDisabledByUserInput,
+        ):
             Quartz.CGEventTapEnable(self._tap, True)  # re-arm
             self.resync()  # the release may have happened while disabled
         return event
@@ -87,8 +97,7 @@ class HotkeyListener:
     def _modifier_down(self) -> bool:
         """Physical key state, read from the HID system. Works even when the
         tap misses events (tap disabled, or Secure Input in a password field)."""
-        flags = Quartz.CGEventSourceFlagsState(
-            Quartz.kCGEventSourceStateHIDSystemState)
+        flags = Quartz.CGEventSourceFlagsState(Quartz.kCGEventSourceStateHIDSystemState)
         return bool(flags & self._flagmask)
 
     def resync(self) -> None:
@@ -100,8 +109,10 @@ class HotkeyListener:
 
     def start(self) -> None:
         import sys
-        full = (Quartz.CGEventMaskBit(Quartz.kCGEventFlagsChanged) |
-                Quartz.CGEventMaskBit(Quartz.kCGEventKeyDown))
+
+        full = Quartz.CGEventMaskBit(
+            Quartz.kCGEventFlagsChanged
+        ) | Quartz.CGEventMaskBit(Quartz.kCGEventKeyDown)
         flags_only = Quartz.CGEventMaskBit(Quartz.kCGEventFlagsChanged)
         attempts = [
             ("session/flags+keydown", Quartz.kCGSessionEventTap, full),
@@ -110,27 +121,38 @@ class HotkeyListener:
         ]
         for desc, location, mask in attempts:
             tap = Quartz.CGEventTapCreate(
-                location, Quartz.kCGHeadInsertEventTap,
-                Quartz.kCGEventTapOptionListenOnly, mask, self._callback, None)
+                location,
+                Quartz.kCGHeadInsertEventTap,
+                Quartz.kCGEventTapOptionListenOnly,
+                mask,
+                self._callback,
+                None,
+            )
             if tap is None:
                 print(f"[hotkey] {desc}: create FAILED", file=sys.stderr, flush=True)
                 continue
             source = Quartz.CFMachPortCreateRunLoopSource(None, tap, 0)
-            Quartz.CFRunLoopAddSource(Quartz.CFRunLoopGetMain(), source,
-                                      Quartz.kCFRunLoopCommonModes)
+            Quartz.CFRunLoopAddSource(
+                Quartz.CFRunLoopGetMain(), source, Quartz.kCFRunLoopCommonModes
+            )
             Quartz.CGEventTapEnable(tap, True)
             enabled = bool(Quartz.CGEventTapIsEnabled(tap))
-            print(f"[hotkey] {desc}: created, enabled={enabled}",
-                  file=sys.stderr, flush=True)
+            print(
+                f"[hotkey] {desc}: created, enabled={enabled}",
+                file=sys.stderr,
+                flush=True,
+            )
             if enabled:
                 self._tap, self._source = tap, source
                 self._esc_supported = mask == full
                 return
-            Quartz.CFRunLoopRemoveSource(Quartz.CFRunLoopGetMain(), source,
-                                         Quartz.kCFRunLoopCommonModes)
+            Quartz.CFRunLoopRemoveSource(
+                Quartz.CFRunLoopGetMain(), source, Quartz.kCFRunLoopCommonModes
+            )
         raise RuntimeError(
             "Could not enable any event tap - check Input Monitoring / "
-            "Accessibility permission for HushType and relaunch.")
+            "Accessibility permission for HushType and relaunch."
+        )
 
     def is_healthy(self) -> bool:
         return self._tap is not None and bool(Quartz.CGEventTapIsEnabled(self._tap))
@@ -144,7 +166,8 @@ class HotkeyListener:
     def stop(self) -> None:
         if self._tap is not None:
             Quartz.CGEventTapEnable(self._tap, False)
-            Quartz.CFRunLoopRemoveSource(Quartz.CFRunLoopGetMain(), self._source,
-                                         Quartz.kCFRunLoopCommonModes)
+            Quartz.CFRunLoopRemoveSource(
+                Quartz.CFRunLoopGetMain(), self._source, Quartz.kCFRunLoopCommonModes
+            )
             Quartz.CFMachPortInvalidate(self._tap)
             self._tap = self._source = None

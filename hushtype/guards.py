@@ -12,9 +12,17 @@ _TARGET_RMS = 0.05
 _MAX_GAIN = 30.0
 
 _HALLUCINATIONS = {
-    "thank you", "thanks", "thank you for watching", "thanks for watching",
-    "please subscribe", "subscribe", "thank you so much", "you", "bye",
-    "thanks for listening", "see you in the next video",
+    "thank you",
+    "thanks",
+    "thank you for watching",
+    "thanks for watching",
+    "please subscribe",
+    "subscribe",
+    "thank you so much",
+    "you",
+    "bye",
+    "thanks for listening",
+    "see you in the next video",
 }
 
 
@@ -25,8 +33,9 @@ def dictionary_terms(dictionary_path: str) -> list[str]:
     return [t.strip() for t in path.read_text().splitlines() if t.strip()]
 
 
-def build_initial_prompt(dictionary_path: str,
-                         hints: tuple[str, ...] = ()) -> str | None:
+def build_initial_prompt(
+    dictionary_path: str, hints: tuple[str, ...] = ()
+) -> str | None:
     """Whisper prompt: on-screen hints first, then the dictionary. Whisper
     keeps only the last ~220 prompt tokens, so the dictionary goes last and
     always survives."""

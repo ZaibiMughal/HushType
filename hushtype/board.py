@@ -1,10 +1,21 @@
 """Permissions board: a small window listing each permission with live status
 and an Open Settings button. Main-thread only (use AppHelper.callAfter)."""
+
 import objc
-from AppKit import (NSPanel, NSTextField, NSButton, NSFont, NSColor, NSMakeRect,
-                    NSWindowStyleMaskTitled, NSWindowStyleMaskClosable,
-                    NSBackingStoreBuffered, NSFloatingWindowLevel, NSObject,
-                    NSBezelStyleRounded)
+from AppKit import (
+    NSBackingStoreBuffered,
+    NSBezelStyleRounded,
+    NSButton,
+    NSColor,
+    NSFloatingWindowLevel,
+    NSFont,
+    NSMakeRect,
+    NSObject,
+    NSPanel,
+    NSTextField,
+    NSWindowStyleMaskClosable,
+    NSWindowStyleMaskTitled,
+)
 
 from hushtype import permissions
 
@@ -40,7 +51,9 @@ class PermissionBoard:
         self._panel = NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
             NSMakeRect(0, 0, _W, h),
             NSWindowStyleMaskTitled | NSWindowStyleMaskClosable,
-            NSBackingStoreBuffered, False)
+            NSBackingStoreBuffered,
+            False,
+        )
         self._panel.setTitle_("HushType — Permissions")
         self._panel.setLevel_(NSFloatingWindowLevel)
         self._panel.setReleasedWhenClosed_(False)
@@ -52,7 +65,8 @@ class PermissionBoard:
         content = self._panel.contentView()
 
         intro = NSTextField.labelWithString_(
-            "HushType needs three one-time permissions. Grant each, then Refresh.")
+            "HushType needs three one-time permissions. Grant each, then Refresh."
+        )
         intro.setFrame_(NSMakeRect(_PAD, h - 30, _W - 2 * _PAD, 18))
         intro.setFont_(NSFont.systemFontOfSize_(12))
         content.addSubview_(intro)
@@ -76,14 +90,16 @@ class PermissionBoard:
             self._status_labels[key] = dot
 
             btn = NSButton.buttonWithTitle_target_action_(
-                "Open Settings", self._actions, "openSettings:")
+                "Open Settings", self._actions, "openSettings:"
+            )
             btn.setBezelStyle_(NSBezelStyleRounded)
             btn.setTag_(i)
             btn.setFrame_(NSMakeRect(_W - 130 - _PAD, y + 18, 130, 28))
             content.addSubview_(btn)
 
         refresh = NSButton.buttonWithTitle_target_action_(
-            "Refresh status", self._actions, "refresh:")
+            "Refresh status", self._actions, "refresh:"
+        )
         refresh.setBezelStyle_(NSBezelStyleRounded)
         refresh.setFrame_(NSMakeRect(_W - 130 - _PAD, _PAD - 6, 130, 28))
         content.addSubview_(refresh)

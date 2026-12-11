@@ -7,6 +7,7 @@ Applied by rules to every dictation, so it works without Ollama:
 
 When AI polish is on, the style also sets the tone of the rewrite.
 """
+
 import re
 
 STYLES = ("formal", "casual", "very_casual")
@@ -35,11 +36,13 @@ def apply(text: str, style: str, is_common=lambda w: True) -> str:
     if out.endswith(".") and not out.endswith(".."):
         out = out[:-1]
     if style == "very_casual":
+
         def lower(m):
             word = m.group(2)
             if word == "I" or word.startswith("I'") or not is_common(word):
                 return m.group(0)
             return m.group(1) + word.lower()
+
         out = _SENTENCE_START.sub(lower, out)
     return out
 

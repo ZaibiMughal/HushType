@@ -1,6 +1,6 @@
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 MAX_ENTRIES = 500
@@ -16,7 +16,7 @@ def append(text: str, duration_sec: float, history_path: Path) -> None:
     if history_path.exists():
         lines = history_path.read_text().strip().splitlines()
     entry = {
-        "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "ts": datetime.now(UTC).isoformat(timespec="seconds"),
         "text": text,
         "duration_sec": round(duration_sec, 2),
     }

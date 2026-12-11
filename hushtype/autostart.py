@@ -1,4 +1,5 @@
 """Start-at-login via a per-user LaunchAgent plist."""
+
 import plistlib
 import subprocess
 from pathlib import Path

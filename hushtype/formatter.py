@@ -1,6 +1,7 @@
 """Platform formatting: end a dictation with "format it for WhatsApp" (or
 gmail/notion/linear/linkedin) and the text is rewritten for that platform and
 copied to the clipboard — never pasted."""
+
 import re
 
 from hushtype import polish as _p
@@ -37,7 +38,8 @@ _OPENERS = re.compile(
     r"|this\s+is\s+a\s+(?:ticket|issue)\s+(?:for|about)"
     r"|create\s+a\s+(?:linear\s+)?(?:ticket|issue)\s+for"
     r")",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 _OPENER_WINDOW = 250  # only trust declarations made early in the dictation
 
 
@@ -55,7 +57,8 @@ def extract_format_target(text: str, profiles: dict) -> tuple[str, str | None]:
             aliases[alias.lower()] = key
     # longest aliases first so "linear ticket" wins over "ticket"
     alias_pattern = "|".join(
-        re.escape(a) for a in sorted(aliases, key=len, reverse=True))
+        re.escape(a) for a in sorted(aliases, key=len, reverse=True)
+    )
     # Accepts natural phrasings: "format it for X", "form it as a ticket in
     # linear", "make it a ticket", "turn this into a linkedin post".
     # Bare "form" requires it/this so "fill this form in notion" never triggers.
@@ -66,7 +69,8 @@ def extract_format_target(text: str, profiles: dict) -> tuple[str, str | None]:
         r"(?:an?\s+)?(" + alias_pattern + r")"
         r"(?:\s+(?:in|on|for)\s+(?:an?\s+)?(" + alias_pattern + r"))?"
         r"[\s.!?]*$",
-        re.IGNORECASE)
+        re.IGNORECASE,
+    )
     m = pattern.search(text)
     if m:
         remainder = text[: m.start()].rstrip(" ,")
@@ -77,17 +81,20 @@ def extract_format_target(text: str, profiles: dict) -> tuple[str, str | None]:
     return text, None
 
 
-def format_text(text: str, profile_prompt: str, model: str,
-                timeout_sec: float) -> str:
+def format_text(text: str, profile_prompt: str, model: str, timeout_sec: float) -> str:
     """Rewrite text for the platform. Raises FormatError when unavailable."""
     try:
-        result = _p._post_json(_p.OLLAMA_URL, {
-            "model": model,
-            "prompt": _PROMPT.format(profile=profile_prompt, text=text),
-            "stream": False,
-            "keep_alive": "30m",
-            "options": {"temperature": 0.1},
-        }, timeout_sec)
+        result = _p._post_json(
+            _p.OLLAMA_URL,
+            {
+                "model": model,
+                "prompt": _PROMPT.format(profile=profile_prompt, text=text),
+                "stream": False,
+                "keep_alive": "30m",
+                "options": {"temperature": 0.1},
+            },
+            timeout_sec,
+        )
     except Exception as e:
         raise FormatError(str(e)) from e
     out = (result.get("response") or "").strip()

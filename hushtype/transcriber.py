@@ -1,5 +1,5 @@
-import numpy as np
 import mlx_whisper
+import numpy as np
 from mlx_whisper.tokenizer import LANGUAGES as WHISPER_LANGUAGES
 
 from hushtype.guards import build_initial_prompt
@@ -7,10 +7,19 @@ from hushtype.guards import build_initial_prompt
 # Shown in the Language menu. Whisper knows about 100 languages (any code in
 # WHISPER_LANGUAGES works); this is a short list of the most spoken ones.
 MENU_LANGUAGES = [
-    ("auto", "Auto detect"), ("en", "English"), ("ur", "Urdu"),
-    ("hi", "Hindi"), ("ar", "Arabic"), ("bn", "Bengali"), ("pa", "Punjabi"),
-    ("es", "Spanish"), ("fr", "French"), ("de", "German"),
-    ("pt", "Portuguese"), ("tr", "Turkish"), ("zh", "Chinese"),
+    ("auto", "Auto detect"),
+    ("en", "English"),
+    ("ur", "Urdu"),
+    ("hi", "Hindi"),
+    ("ar", "Arabic"),
+    ("bn", "Bengali"),
+    ("pa", "Punjabi"),
+    ("es", "Spanish"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("pt", "Portuguese"),
+    ("tr", "Turkish"),
+    ("zh", "Chinese"),
     ("ja", "Japanese"),
 ]
 
@@ -23,6 +32,7 @@ def language_name(code: str) -> str:
 
 def is_supported(code: str) -> bool:
     return code == "auto" or code in WHISPER_LANGUAGES
+
 
 # Single-pass decoding: whisper's default retry ladder (temperature 0.0->1.0)
 # silently multiplies latency on unclear audio; for live dictation a fast
@@ -43,7 +53,7 @@ class Transcriber:
         self._task = task
 
     def set_language(self, language: str) -> None:
-        """"auto" detects the language on every dictation; a code such as
+        """ "auto" detects the language on every dictation; a code such as
         "ur" or "hi" forces that language and its script."""
         self._language = None if language == "auto" else language
 
@@ -54,7 +64,8 @@ class Transcriber:
     def warmup(self) -> None:
         """Trigger model download/load and compile GPU kernels."""
         mlx_whisper.transcribe(
-            np.zeros(8000, dtype=np.float32), path_or_hf_repo=self._repo,
+            np.zeros(8000, dtype=np.float32),
+            path_or_hf_repo=self._repo,
         )
 
     def transcribe(self, audio: np.ndarray, hints: tuple[str, ...] = ()) -> str:

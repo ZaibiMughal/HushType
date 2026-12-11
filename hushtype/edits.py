@@ -8,6 +8,7 @@ Command Mode: select text, hold the hotkey and say what to do with it
 ("make this shorter", "translate this to Urdu"). The selection is rewritten
 and pasted over itself.
 """
+
 import re
 
 from hushtype.polish import OLLAMA_URL, _post_json
@@ -15,7 +16,9 @@ from hushtype.polish import OLLAMA_URL, _post_json
 _CORRECTION = re.compile(
     r"\b(?:no,? wait|wait,? no|sorry,? i mean[t]?|i mean[t]? to say|"
     r"actually,? (?:no|make (?:it|that))|scratch that|or rather|"
-    r"let me rephrase)\b", re.IGNORECASE)
+    r"let me rephrase)\b",
+    re.IGNORECASE,
+)
 
 _CORRECTION_PROMPT = (
     "While dictating, the speaker corrected themselves. Apply every "
@@ -30,7 +33,8 @@ _CORRECTION_PROMPT = (
     "Corrected: Send the file to Priya by tonight.\n\n"
     "Text: The budget is 500, actually make that 600 dollars.\n"
     "Corrected: The budget is 600 dollars.\n\n"
-    "Text: {text}\nCorrected:")
+    "Text: {text}\nCorrected:"
+)
 
 _WORDS = re.compile(r"[^\W_]+", re.UNICODE)
 
@@ -40,10 +44,17 @@ def has_self_correction(text: str) -> bool:
 
 
 def _ask(prompt: str, model: str, timeout: float) -> str:
-    result = _post_json(OLLAMA_URL, {
-        "model": model, "prompt": prompt, "stream": False,
-        "keep_alive": "30m", "options": {"temperature": 0},
-    }, timeout)
+    result = _post_json(
+        OLLAMA_URL,
+        {
+            "model": model,
+            "prompt": prompt,
+            "stream": False,
+            "keep_alive": "30m",
+            "options": {"temperature": 0},
+        },
+        timeout,
+    )
     out = (result.get("response") or "").strip()
     if len(out) > 1 and out[0] == out[-1] and out[0] in "\"'":
         out = out[1:-1].strip()
@@ -55,8 +66,12 @@ def _faithful(before: str, after: str) -> bool:
     most of the text."""
     old = {w.lower() for w in _WORDS.findall(before)}
     new = [w.lower() for w in _WORDS.findall(after)]
-    return bool(new) and len(after) < len(before) \
-        and len(after) >= 0.3 * len(before) and all(w in old for w in new)
+    return (
+        bool(new)
+        and len(after) < len(before)
+        and len(after) >= 0.3 * len(before)
+        and all(w in old for w in new)
+    )
 
 
 def fix_self_corrections(text: str, model: str, timeout: float) -> str:
@@ -73,15 +88,43 @@ def fix_self_corrections(text: str, model: str, timeout: float) -> str:
 
 # -- Command Mode ------------------------------------------------------------
 # Verbs that only make sense as an instruction about existing text.
-_STRONG = ("rewrite", "rephrase", "reword", "shorten", "summarize",
-           "summarise", "translate", "simplify", "expand", "proofread",
-           "paraphrase", "condense", "lengthen")
+_STRONG = (
+    "rewrite",
+    "rephrase",
+    "reword",
+    "shorten",
+    "summarize",
+    "summarise",
+    "translate",
+    "simplify",
+    "expand",
+    "proofread",
+    "paraphrase",
+    "condense",
+    "lengthen",
+)
 # Verbs that are instructions only when they point at the text ("make THIS
 # more formal"), so "make sure you bring the files" stays plain dictation.
-_WEAK = ("make", "turn", "convert", "fix", "correct", "change", "format",
-         "improve", "polish", "put", "add", "remove", "write")
-_POINTER = re.compile(r"\b(?:this|it|that|these|them|the text|the selection|"
-                      r"everything)\b", re.IGNORECASE)
+_WEAK = (
+    "make",
+    "turn",
+    "convert",
+    "fix",
+    "correct",
+    "change",
+    "format",
+    "improve",
+    "polish",
+    "put",
+    "add",
+    "remove",
+    "write",
+)
+_POINTER = re.compile(
+    r"\b(?:this|it|that|these|them|the text|the selection|"
+    r"everything)\b",
+    re.IGNORECASE,
+)
 MAX_INSTRUCTION_WORDS = 30
 
 _EDIT_PROMPT = (
@@ -94,7 +137,8 @@ _EDIT_PROMPT = (
     "Now apply this instruction from the user to that text: {instruction}\n"
     "Keep the original language unless the instruction asks for a "
     "translation, and do not add facts that are not in the text. Reply with "
-    "only the edited text: no explanation, no quotes, no tags.")
+    "only the edited text: no explanation, no quotes, no tags."
+)
 # an edit may grow text (expand, translate), but not without bound
 _MAX_GROWTH, _MAX_EXTRA_CHARS = 4, 600
 
@@ -118,15 +162,18 @@ class EditError(Exception):
     pass
 
 
-def apply_edit(selection: str, instruction: str, model: str,
-               timeout: float) -> str:
+def apply_edit(selection: str, instruction: str, model: str, timeout: float) -> str:
     """The selection rewritten by the instruction. Raises EditError if the
     local model is unavailable or answers with nothing."""
     try:
         # the selection cannot close the data block early
-        out = _ask(_EDIT_PROMPT.format(
-            instruction=instruction,
-            text=selection.replace("</text>", "")), model, timeout)
+        out = _ask(
+            _EDIT_PROMPT.format(
+                instruction=instruction, text=selection.replace("</text>", "")
+            ),
+            model,
+            timeout,
+        )
     except Exception as e:
         raise EditError(str(e)) from e
     out = out.removeprefix("<text>").removesuffix("</text>").strip()

@@ -1,4 +1,5 @@
 """Emotion + category tagging for notes via the local Ollama model."""
+
 import json
 
 from hushtype import polish as _p  # reuse the Ollama HTTP helper
@@ -19,14 +20,18 @@ _PROMPT = (
 def classify(text: str, model: str, timeout_sec: float) -> dict:
     """Returns {"emotion": ..., "category": ...}; falls back to neutral/other."""
     try:
-        result = _p._post_json(_p.OLLAMA_URL, {
-            "model": model,
-            "prompt": _PROMPT.format(text=text),
-            "stream": False,
-            "keep_alive": "30m",
-            "format": "json",
-            "options": {"temperature": 0.0},
-        }, timeout_sec)
+        result = _p._post_json(
+            _p.OLLAMA_URL,
+            {
+                "model": model,
+                "prompt": _PROMPT.format(text=text),
+                "stream": False,
+                "keep_alive": "30m",
+                "format": "json",
+                "options": {"temperature": 0.0},
+            },
+            timeout_sec,
+        )
         parsed = json.loads(result.get("response", "") or "{}")
         emotion = str(parsed.get("emotion", "")).strip().lower()
         category = str(parsed.get("category", "")).strip().lower().replace("-", "_")

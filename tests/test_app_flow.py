@@ -1,5 +1,6 @@
 """The dictation pipeline end to end, from audio to paste, with the
 microphone, Whisper, Ollama and the clipboard replaced by fakes."""
+
 import copy
 import json
 from datetime import datetime
@@ -53,12 +54,19 @@ class Run:
         monkeypatch.setattr(appmod.focus, "snapshot", lambda: None)
         monkeypatch.setattr(appmod.focus, "changed", lambda a, b: self.moved)
         monkeypatch.setattr(appmod.time, "sleep", lambda s: None)
-        monkeypatch.setattr(appmod.snippets, "describe",
-                            lambda text, model, timeout: ("Pricing reply", ["pricing"]))
-        monkeypatch.setattr(appmod, "classify", lambda *a: {
-            "emotion": "calm", "category": "task"})
-        monkeypatch.setattr(appmod, "format_text",
-                            lambda text, prompt, model, timeout: f"FORMATTED {text}")
+        monkeypatch.setattr(
+            appmod.snippets,
+            "describe",
+            lambda text, model, timeout: ("Pricing reply", ["pricing"]),
+        )
+        monkeypatch.setattr(
+            appmod, "classify", lambda *a: {"emotion": "calm", "category": "task"}
+        )
+        monkeypatch.setattr(
+            appmod,
+            "format_text",
+            lambda text, prompt, model, timeout: f"FORMATTED {text}",
+        )
         self.llm = OSError("Ollama not running")  # what the local model answers
         monkeypatch.setattr(appmod.edits, "_post_json", self._llm)
 
@@ -89,8 +97,9 @@ class Run:
     def history_texts(self):
         if not self.history.exists():
             return []
-        return [json.loads(line)["text"]
-                for line in self.history.read_text().splitlines()]
+        return [
+            json.loads(line)["text"] for line in self.history.read_text().splitlines()
+        ]
 
 
 @pytest.fixture
@@ -117,7 +126,7 @@ def test_focus_change_copies_instead_of_pasting(run):
     assert run.pasted == [] and run.enters == 0
     assert run.copied == ["Hello there."]
     assert run.notices == [appmod.COPIED_NOTICE]
-    assert run.history_texts() == ["Hello there."]   # never lost
+    assert run.history_texts() == ["Hello there."]  # never lost
 
 
 def test_silence_is_dropped_without_transcribing(run):
@@ -155,9 +164,14 @@ def test_save_this_keeps_the_text_and_audio_instead_of_pasting(run):
 
 
 def test_paste_saved_finds_and_pastes_a_saved_recording(run):
-    snippets.save(run.snippets, "The basic plan is 500 dollars a month.",
-                  SPEECH, "Pricing reply", ["pricing", "plans"],
-                  now=datetime(2026, 1, 1, 9, 0, 0))
+    snippets.save(
+        run.snippets,
+        "The basic plan is 500 dollars a month.",
+        SPEECH,
+        "Pricing reply",
+        ["pricing", "plans"],
+        now=datetime(2026, 1, 1, 9, 0, 0),
+    )
     run.say("Paste saved the pricing reply.")
     assert run.pasted == ["The basic plan is 500 dollars a month."]
     assert run.notices == ["Pasted: Pricing reply"]
@@ -234,8 +248,11 @@ class FakeRecorder:
 
 def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypatch):
     monkeypatch.setattr(appmod, "frontmost_app", lambda: "TextEdit")
-    monkeypatch.setattr(appmod.context, "capture",
-                        lambda want_terms: context.Screen(terms=("HushType",)))
+    monkeypatch.setattr(
+        appmod.context,
+        "capture",
+        lambda want_terms: context.Screen(terms=("HushType",)),
+    )
     monkeypatch.setattr(appmod.recordings, "save", lambda audio, folder: None)
     queued = []
     a = run.app
@@ -246,7 +263,7 @@ def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypa
     a._start_recording()
     assert a._recording  # not blocked by the transcription in progress
     a._stop_recording(process=True)
-    [(audio, target)] = queued  # queued behind the current one, in order
+    [(_audio, target)] = queued  # queued behind the current one, in order
     assert target.app == "TextEdit"
     assert target.screen().terms == ("HushType",)
 
@@ -296,10 +313,14 @@ def test_sound_alike_of_a_dictionary_word_is_fixed(run, tmp_path):
 
 def test_pasted_dictation_is_watched_for_edits(run, monkeypatch, tmp_path):
     watched = []
-    monkeypatch.setattr(appmod.learn, "EditWatch",
-                        lambda element, pasted, on_learn, keystrokes: watched.append(
-                            (element, pasted, on_learn)) or type(
-                            "W", (), {"stop": lambda self: None})())
+    monkeypatch.setattr(
+        appmod.learn,
+        "EditWatch",
+        lambda element, pasted, on_learn, keystrokes: (
+            watched.append((element, pasted, on_learn))
+            or type("W", (), {"stop": lambda self: None})()
+        ),
+    )
     monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
     run.app._target_focus = appmod.focus.Focus(pid=1, element="FIELD")
     run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
@@ -313,7 +334,9 @@ def test_pasted_dictation_is_watched_for_edits(run, monkeypatch, tmp_path):
     assert run.pasted[-1] == "Ship it on Vercel."
 
 
-def test_a_real_word_learned_from_an_edit_is_never_rewritten(run, monkeypatch, tmp_path):
+def test_a_real_word_learned_from_an_edit_is_never_rewritten(
+    run, monkeypatch, tmp_path
+):
     monkeypatch.setattr(appmod, "save_config", lambda cfg: None)
     run.app.cfg["dictionary_path"] = str(tmp_path / "dictionary.txt")
     run.app._learned_from_edit("versal", "Vercel")  # "versal" is an English word
@@ -322,8 +345,11 @@ def test_a_real_word_learned_from_an_edit_is_never_rewritten(run, monkeypatch, t
 
 
 def test_edits_are_not_watched_when_turned_off(run, monkeypatch):
-    monkeypatch.setattr(appmod.learn, "EditWatch",
-                        lambda *a: (_ for _ in ()).throw(AssertionError("watched")))
+    monkeypatch.setattr(
+        appmod.learn,
+        "EditWatch",
+        lambda *a: (_ for _ in ()).throw(AssertionError("watched")),
+    )
     run.app.cfg["learn_from_edits"] = False
     run.app._target_focus = appmod.focus.Focus(pid=1, element="FIELD")
     run.say("Hello there.")

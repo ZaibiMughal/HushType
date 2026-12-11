@@ -11,6 +11,7 @@ a fresh one with a clean microphone.
 The helper sends the recorded audio back *before* stopping the stream, so a
 deadlock during the stop never loses the dictation.
 """
+
 import importlib
 import multiprocessing
 
@@ -18,7 +19,7 @@ import numpy as np
 
 SAMPLE_RATE = 16000
 START_TIMEOUT_SEC = 3.0  # includes a freshly spawned helper's startup
-STOP_TIMEOUT_SEC = 2.0   # a healthy stop takes milliseconds
+STOP_TIMEOUT_SEC = 2.0  # a healthy stop takes milliseconds
 
 
 def _concat(frames: list[np.ndarray]) -> np.ndarray:
@@ -46,8 +47,13 @@ def _serve(conn, stream_factory: str) -> None:
             buf = frames
             try:
                 stream = factory(
-                    samplerate=SAMPLE_RATE, channels=1, dtype="float32",
-                    callback=lambda indata, n, t, status: buf.append(np.copy(indata)))
+                    samplerate=SAMPLE_RATE,
+                    channels=1,
+                    dtype="float32",
+                    callback=lambda indata, n, t, status, buf=buf: buf.append(
+                        np.copy(indata)
+                    ),
+                )
                 stream.start()
                 conn.send(("ok", None))
             except Exception as e:
@@ -57,7 +63,7 @@ def _serve(conn, stream_factory: str) -> None:
             conn.send(("audio", _concat(list(frames))))  # before anything can hang
             frames = []
             if stream is not None:
-                stream.stop()   # may deadlock in CoreAudio; the app then kills us
+                stream.stop()  # may deadlock in CoreAudio; the app then kills us
                 stream.close()
                 stream = None
             conn.send(("stopped", None))
@@ -67,9 +73,12 @@ class Recorder:
     """Same interface as before: start(), stop() -> audio. Not thread-safe;
     the app calls it from one worker thread."""
 
-    def __init__(self, stream_factory: str = "sounddevice:InputStream",
-                 start_timeout: float = START_TIMEOUT_SEC,
-                 stop_timeout: float = STOP_TIMEOUT_SEC):
+    def __init__(
+        self,
+        stream_factory: str = "sounddevice:InputStream",
+        start_timeout: float = START_TIMEOUT_SEC,
+        stop_timeout: float = STOP_TIMEOUT_SEC,
+    ):
         self._factory = stream_factory
         self._start_timeout = start_timeout
         self._stop_timeout = stop_timeout
@@ -87,8 +96,12 @@ class Recorder:
 
     def _spawn(self) -> None:
         parent, child = self._ctx.Pipe()
-        proc = self._ctx.Process(target=_serve, args=(child, self._factory),
-                                 name="hushtype-audio", daemon=True)
+        proc = self._ctx.Process(
+            target=_serve,
+            args=(child, self._factory),
+            name="hushtype-audio",
+            daemon=True,
+        )
         proc.start()
         child.close()
         self._proc, self._conn = proc, parent
@@ -114,7 +127,7 @@ class Recorder:
     def start(self) -> None:
         self.last_start_retried = False
         reply = None
-        for attempt in range(2):
+        for _ in range(2):
             if self._proc is None or not self._proc.is_alive():
                 self._replace()
             reply = self._request("start", self._start_timeout)

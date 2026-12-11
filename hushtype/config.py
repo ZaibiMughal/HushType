@@ -1,3 +1,4 @@
+import contextlib
 import json
 import shutil
 from pathlib import Path
@@ -18,9 +19,9 @@ DEFAULTS = {
     "fast_mode": False,
     "fast_model": "mlx-community/whisper-small-mlx",
     "polish": False,
-    "polish_model": "qwen2.5:1.5b",    # inline polish: fast, in the paste path
+    "polish_model": "qwen2.5:1.5b",  # inline polish: fast, in the paste path
     "classify_model": "qwen2.5:1.5b",  # note tagging: fast is fine
-    "format_model": "qwen2.5:3b",      # platform formatting: faithful, off-path
+    "format_model": "qwen2.5:3b",  # platform formatting: faithful, off-path
     "polish_timeout_sec": 6,
     "show_overlay": True,
     # read names from the screen so Whisper spells them right (stays local)
@@ -51,65 +52,84 @@ DEFAULTS = {
         "whatsapp": {
             "aliases": ["whatsapp"],
             "prompt": "A casual WhatsApp message: warm, natural, short lines "
-                      "with line breaks between thoughts. At most one emoji, "
-                      "only if it fits. No greetings unless the text has one.",
+            "with line breaks between thoughts. At most one emoji, "
+            "only if it fits. No greetings unless the text has one.",
         },
         "gmail": {
             "aliases": ["gmail", "email", "mail"],
             "prompt": "A professional email. First line: 'Subject: <concise "
-                      "subject>'. Then a greeting, short clear paragraphs, and "
-                      "sign off with 'Best regards,\\n{name}'. Courteous, no fluff.",
+            "subject>'. Then a greeting, short clear paragraphs, and "
+            "sign off with 'Best regards,\\n{name}'. Courteous, no fluff.",
         },
         "notion": {
             "aliases": ["notion", "notion page", "notion doc"],
             "prompt": "A clean Notion page in markdown: a # title, brief "
-                      "intro line, then organized sections or bullet points. "
-                      "Structured and scannable.",
+            "intro line, then organized sections or bullet points. "
+            "Structured and scannable.",
         },
         "linear": {
             "aliases": ["linear", "linear ticket", "ticket", "an issue"],
             "prompt": "A detailed, well-structured Linear issue in markdown, "
-                      "written like a strong product manager. Structure: "
-                      "FIRST line '# <crisp title naming the feature/bug>'. "
-                      "'## Description': 1-2 sentences of context, then a "
-                      "'### Requirements' bullet list with one '- ' bullet "
-                      "per distinct requirement mentioned, each expanded "
-                      "into clear professional wording. "
-                      "'## Technical Notes': bullets for any stack/backend/"
-                      "dependency constraints mentioned (omit the section if "
-                      "none). "
-                      "'## Acceptance Criteria': '- [ ]' checklist of "
-                      "concrete, testable checks covering every requirement, "
-                      "including standard checks the domain implies — but "
-                      "never invent specific numbers, counts, or quantities "
-                      "that were not spoken (write 'with major social "
-                      "platforms', NOT 'with at least three platforms'). "
-                      "Remarks about how to work ('be "
-                      "professional', 'do it properly') set the tone only — "
-                      "do not state them anywhere in the output. Write the "
-                      "ticket's content itself — never write about creating "
-                      "a ticket. Output nothing after the last criterion.",
+            "written like a strong product manager. Structure: "
+            "FIRST line '# <crisp title naming the feature/bug>'. "
+            "'## Description': 1-2 sentences of context, then a "
+            "'### Requirements' bullet list with one '- ' bullet "
+            "per distinct requirement mentioned, each expanded "
+            "into clear professional wording. "
+            "'## Technical Notes': bullets for any stack/backend/"
+            "dependency constraints mentioned (omit the section if "
+            "none). "
+            "'## Acceptance Criteria': '- [ ]' checklist of "
+            "concrete, testable checks covering every requirement, "
+            "including standard checks the domain implies — but "
+            "never invent specific numbers, counts, or quantities "
+            "that were not spoken (write 'with major social "
+            "platforms', NOT 'with at least three platforms'). "
+            "Remarks about how to work ('be "
+            "professional', 'do it properly') set the tone only — "
+            "do not state them anywhere in the output. Write the "
+            "ticket's content itself — never write about creating "
+            "a ticket. Output nothing after the last criterion.",
         },
         "linkedin": {
             "aliases": ["linkedin", "linkedin post"],
             "prompt": "A LinkedIn post: strong first line as the hook, short "
-                      "punchy paragraphs (1-2 sentences each), professional but "
-                      "human voice, end with a light question or takeaway. At "
-                      "most 3 hashtags, only if natural.",
+            "punchy paragraphs (1-2 sentences each), professional but "
+            "human voice, end with a light question or takeaway. At "
+            "most 3 hashtags, only if natural.",
         },
     },
     "classify_timeout_sec": 6,
     # writing style per kind of app (see style.py): formal, casual or
     # very_casual. Apps are matched by name, bundle id or window title.
-    "styles": {"personal": "casual", "work": "casual", "email": "formal",
-               "code": "formal", "other": "formal"},
+    "styles": {
+        "personal": "casual",
+        "work": "casual",
+        "email": "formal",
+        "code": "formal",
+        "other": "formal",
+    },
     "app_categories": {
         "email": ["mail", "gmail", "outlook", "superhuman", "spark"],
-        "personal": ["whatsapp", "telegram", "messages", "signal",
-                     "messenger", "instagram"],
+        "personal": [
+            "whatsapp",
+            "telegram",
+            "messages",
+            "signal",
+            "messenger",
+            "instagram",
+        ],
         "work": ["slack", "teams", "discord", "google chat", "zoom"],
-        "code": ["code", "cursor", "xcode", "iterm", "terminal", "warp",
-                 "ghostty", "zed"],
+        "code": [
+            "code",
+            "cursor",
+            "xcode",
+            "iterm",
+            "terminal",
+            "warp",
+            "ghostty",
+            "zed",
+        ],
     },
     # learn names you fix by hand after a dictation is pasted
     "learn_from_edits": True,
@@ -125,10 +145,9 @@ def load_config() -> dict:
     cfg = dict(DEFAULTS)
     path = _config_path()
     if path.exists():
-        try:
+        # a corrupt config falls back to defaults
+        with contextlib.suppress(json.JSONDecodeError, OSError):
             cfg.update(json.loads(path.read_text()))
-        except (json.JSONDecodeError, OSError):
-            pass  # corrupt config falls back to defaults
     cfg["dictionary_path"] = str(Path(cfg["dictionary_path"]).expanduser())
     return cfg
 
@@ -160,7 +179,7 @@ def migrate_legacy_dir(new: Path = CONFIG_DIR, old: Path = LEGACY_DIR) -> bool:
             if isinstance(value, str):
                 for prefix in prefixes:
                     if value == prefix or value.startswith(prefix + "/"):
-                        cfg[key] = str(new) + value[len(prefix):]
+                        cfg[key] = str(new) + value[len(prefix) :]
                         break
         cfg_path.write_text(json.dumps(cfg, indent=2))
     return True

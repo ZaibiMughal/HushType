@@ -1,10 +1,10 @@
 """Usage stats for the Home page: words dictated, speaking speed, time saved.
 
 Daily totals live in ~/Library/Application Support/HushType/stats.json
-(history keeps only the last
-500 dictations, so lifetime totals need their own file). Only counts are
-stored, never text.
+(history keeps only the last 500 dictations, so lifetime totals need their
+own file). Only counts are stored, never text.
 """
+
 import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -32,8 +32,9 @@ def _words(text: str) -> int:
 def record(path: Path, text: str, seconds: float, day: date | None = None) -> None:
     data = _load(path)
     key = (day or date.today()).isoformat()
-    d = data.setdefault("days", {}).setdefault(key, {"words": 0, "seconds": 0.0,
-                                                     "count": 0})
+    d = data.setdefault("days", {}).setdefault(
+        key, {"words": 0, "seconds": 0.0, "count": 0}
+    )
     d["words"] += _words(text)
     d["seconds"] = round(d["seconds"] + seconds, 2)
     d["count"] += 1
@@ -53,8 +54,9 @@ def seed_from_history(path: Path, history_path: Path) -> None:
             continue
         if entry["text"].startswith("["):
             continue  # notes, formats, saved recordings, edits
-        d = data["days"].setdefault(day.isoformat(),
-                                    {"words": 0, "seconds": 0.0, "count": 0})
+        d = data["days"].setdefault(
+            day.isoformat(), {"words": 0, "seconds": 0.0, "count": 0}
+        )
         d["words"] += _words(entry["text"])
         d["seconds"] = round(d["seconds"] + float(entry.get("duration_sec", 0)), 2)
         d["count"] += 1
@@ -80,8 +82,9 @@ def summary(path: Path, today: date | None = None) -> dict:
     return {
         "total_words": total_words,
         "dictations": sum(d["count"] for d in days.values()),
-        "week_words": sum(days[k]["words"] for k in days
-                          if k >= week_start.isoformat()),
+        "week_words": sum(
+            days[k]["words"] for k in days if k >= week_start.isoformat()
+        ),
         "wpm": wpm,
         "minutes_saved": round(saved_min),
         "streak_days": streak,

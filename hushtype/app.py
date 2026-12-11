@@ -1,9 +1,10 @@
+import contextlib
 import faulthandler
 import queue
 import subprocess
 import sys
-import time
 import threading
+import time
 import traceback
 from contextlib import contextmanager
 from pathlib import Path
@@ -11,24 +12,42 @@ from pathlib import Path
 import rumps
 from PyObjCTools import AppHelper
 
-from hushtype import (autostart, chooser, context, edits, focus,
-                       guards, history, learn, notes, permissions, recordings,
-                       snippets, stats, style, vocab)
-from hushtype.classify import classify
+from hushtype import (
+    autostart,
+    chooser,
+    context,
+    edits,
+    focus,
+    guards,
+    history,
+    learn,
+    notes,
+    permissions,
+    recordings,
+    snippets,
+    stats,
+    style,
+    vocab,
+)
+from hushtype import hotkey as hotkeys
 from hushtype.board import PermissionBoard
+from hushtype.classify import classify
 from hushtype.cleanup import apply_corrections, clean, parse_corrections
 from hushtype.commands import extract_command
+from hushtype.config import CONFIG_DIR, load_config, save_config
 from hushtype.formatter import FormatError, extract_format_target, format_text
 from hushtype.frontapp import TONE_PROMPTS, frontmost_app
-from hushtype.config import CONFIG_DIR, load_config, save_config
-from hushtype import hotkey as hotkeys
 from hushtype.hotkey import HotkeyListener
 from hushtype.overlay import Overlay
 from hushtype.paster import paste_text, press_enter, set_clipboard
 from hushtype.polish import polish
 from hushtype.recorder import SAMPLE_RATE, Recorder
-from hushtype.transcriber import (MENU_LANGUAGES, Transcriber, is_supported,
-                                   language_name)
+from hushtype.transcriber import (
+    MENU_LANGUAGES,
+    Transcriber,
+    is_supported,
+    language_name,
+)
 
 RES = Path(__file__).resolve().parent / "resources"
 ICON_IDLE = str(RES / "mic.png")
@@ -56,11 +75,13 @@ class Target:
         self.focus = focus.snapshot()
         self._screen = context.Screen()
         self._ready = threading.Event()
+
         def read():
             try:
                 self._screen = context.capture(want_terms)
             finally:
                 self._ready.set()
+
         threading.Thread(target=read, daemon=True).start()
 
     def screen(self) -> context.Screen:
@@ -71,17 +92,22 @@ class Target:
 def _log(message: str) -> None:
     """Timestamped pipeline step in ~/Library/Logs/HushType.log. Never logs
     dictated text, only sizes and timings."""
-    print(f"[hushtype] {time.strftime('%Y-%m-%d %H:%M:%S')} {message}",
-          file=sys.stderr, flush=True)
+    print(
+        f"[hushtype] {time.strftime('%Y-%m-%d %H:%M:%S')} {message}",
+        file=sys.stderr,
+        flush=True,
+    )
 
 
 @contextmanager
 def _watch(step: str, limit_sec: float):
     """If a step runs longer than limit_sec, write every thread's stack to the
     log so the next hang identifies itself."""
+
     def dump():
         _log(f"STUCK: '{step}' still running after {limit_sec}s; thread stacks:")
         faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+
     timer = threading.Timer(limit_sec, dump)
     timer.daemon = True
     timer.start()
@@ -95,8 +121,13 @@ def _notify_now(message: str) -> None:
     try:
         rumps.notification("HushType", "", message)  # uses the app's own icon
     except Exception:
-        subprocess.Popen(["osascript", "-e",
-                          f'display notification "{message}" with title "HushType"'])
+        subprocess.Popen(
+            [
+                "osascript",
+                "-e",
+                f'display notification "{message}" with title "HushType"',
+            ]
+        )
 
 
 def _notify(message: str) -> None:
@@ -107,6 +138,7 @@ def _notify(message: str) -> None:
 def _on_main(fn):
     """Run fn on the main thread and wait for its result (for AppKit UI)."""
     done, box = threading.Event(), {}
+
     def run():
         try:
             box["value"] = fn()
@@ -114,6 +146,7 @@ def _on_main(fn):
             _log(f"main thread call failed:\n{traceback.format_exc()}")
         finally:
             done.set()
+
     AppHelper.callAfter(run)
     done.wait()
     return box.get("value")
@@ -125,25 +158,34 @@ def _play(sound: str) -> None:
 
 class HushTypeApp(rumps.App):
     def __init__(self):
-        super().__init__("HushType", icon=ICON_BUSY, template=True,
-                         quit_button=rumps.MenuItem("Quit"))
+        super().__init__(
+            "HushType",
+            icon=ICON_BUSY,
+            template=True,
+            quit_button=rumps.MenuItem("Quit"),
+        )
         self.cfg = load_config()
         self.enabled_item = rumps.MenuItem("Enabled", callback=self._toggle_enabled)
         self.enabled_item.state = True
-        self.fast_item = rumps.MenuItem("Fast mode (smaller model)",
-                                        callback=self._toggle_fast)
+        self.fast_item = rumps.MenuItem(
+            "Fast mode (smaller model)", callback=self._toggle_fast
+        )
         self.fast_item.state = bool(self.cfg["fast_mode"])
-        self.translate_item = rumps.MenuItem("Translate to English",
-                                             callback=self._toggle_translate)
+        self.translate_item = rumps.MenuItem(
+            "Translate to English", callback=self._toggle_translate
+        )
         self.translate_item.state = bool(self.cfg["translate"])
-        self.polish_item = rumps.MenuItem("AI polish (Ollama)",
-                                          callback=self._toggle_polish)
+        self.polish_item = rumps.MenuItem(
+            "AI polish (Ollama)", callback=self._toggle_polish
+        )
         self.polish_item.state = bool(self.cfg["polish"])
-        self.cleanup_item = rumps.MenuItem("Cleanup filler words",
-                                           callback=self._toggle_cleanup)
+        self.cleanup_item = rumps.MenuItem(
+            "Cleanup filler words", callback=self._toggle_cleanup
+        )
         self.cleanup_item.state = bool(self.cfg["cleanup"])
-        self.autostart_item = rumps.MenuItem("Start at login",
-                                             callback=self._toggle_autostart)
+        self.autostart_item = rumps.MenuItem(
+            "Start at login", callback=self._toggle_autostart
+        )
         self.autostart_item.state = autostart.is_enabled()
         self.main_window = None
         self.menu = [
@@ -160,13 +202,14 @@ class HushTypeApp(rumps.App):
             None,
             rumps.MenuItem("Edit dictionary", callback=self._open_dictionary),
             rumps.MenuItem("Copy last dictation", callback=self._copy_last),
-            rumps.MenuItem("Fix a word in the last dictation…",
-                           callback=self._fix_word),
-            rumps.MenuItem("Transcribe last recording again",
-                           callback=self._retry_last),
+            rumps.MenuItem(
+                "Fix a word in the last dictation…", callback=self._fix_word
+            ),
+            rumps.MenuItem(
+                "Transcribe last recording again", callback=self._retry_last
+            ),
             rumps.MenuItem("Open history", callback=self._open_history),
-            rumps.MenuItem("Open saved recordings",
-                           callback=self._open_snippets),
+            rumps.MenuItem("Open saved recordings", callback=self._open_snippets),
             rumps.MenuItem("Permissions…", callback=self._show_board),
             rumps.MenuItem("Getting started", callback=self._show_start),
             rumps.MenuItem("Edit settings file", callback=self._open_settings),
@@ -175,8 +218,9 @@ class HushTypeApp(rumps.App):
         ]
         self.board: PermissionBoard | None = None
         self.recorder = Recorder()
-        self.transcriber = Transcriber(self._active_model(), self.cfg["language"],
-                                       self.cfg["dictionary_path"])
+        self.transcriber = Transcriber(
+            self._active_model(), self.cfg["language"], self.cfg["dictionary_path"]
+        )
         self._reconfigure_transcriber()  # applies translate task if saved on
         self.hotkey = HotkeyListener(self.cfg["hotkey"], self._on_hotkey_action)
         self.overlay: Overlay | None = None
@@ -212,17 +256,20 @@ class HushTypeApp(rumps.App):
 
     def _set_icon(self, path: str) -> None:
         template = path != ICON_REC  # red dot keeps its color
-        AppHelper.callAfter(lambda: setattr(self, "icon", path) or
-                            setattr(self, "template", template))
+        AppHelper.callAfter(
+            lambda: setattr(self, "icon", path) or setattr(self, "template", template)
+        )
 
     def _overlay_show(self, text: str) -> None:
         self._overlay_gen += 1
         if not self.cfg["show_overlay"]:
             return
+
         def go():
             if self.overlay is None:
                 self.overlay = Overlay()
             self.overlay.show(text)
+
         AppHelper.callAfter(go)
 
     def _status(self, text: str) -> None:
@@ -242,9 +289,11 @@ class HushTypeApp(rumps.App):
             return
         self._overlay_show(text)
         gen = self._overlay_gen
+
         def hide_if_current():
             if self._overlay_gen == gen:
                 self._overlay_hide()
+
         timer = threading.Timer(NOTICE_SEC, hide_if_current)
         timer.daemon = True
         timer.start()
@@ -252,12 +301,14 @@ class HushTypeApp(rumps.App):
     # -- startup -----------------------------------------------------------
     def _warmup(self):
         import sys
-        try:
+
+        with contextlib.suppress(OSError):  # stats are optional
             stats.seed_from_history(STATS_PATH, HISTORY_PATH)
-        except OSError:
-            pass
-        print(f"[hushtype] permissions as seen by app: {permissions.status()}",
-              file=sys.stderr, flush=True)
+        print(
+            f"[hushtype] permissions as seen by app: {permissions.status()}",
+            file=sys.stderr,
+            flush=True,
+        )
         if not self.cfg.get("onboarded"):
             # first launch: the Getting started page walks through permissions
             AppHelper.callAfter(self.open_window, "start")
@@ -271,8 +322,11 @@ class HushTypeApp(rumps.App):
             self._model_ready = True
             self._set_icon(ICON_IDLE)
             self.hotkey.start()
-            print(f"[hushtype] hotkey tap healthy: {self.hotkey.is_healthy()}",
-                  file=sys.stderr, flush=True)
+            print(
+                f"[hushtype] hotkey tap healthy: {self.hotkey.is_healthy()}",
+                file=sys.stderr,
+                flush=True,
+            )
             self._tap_watchdog = rumps.Timer(self._check_tap, 2)
             self._tap_watchdog.start()
             key = hotkeys.LABELS[self.cfg["hotkey"]]
@@ -331,10 +385,13 @@ class HushTypeApp(rumps.App):
         self._recording = False
         audio = self.recorder.stop()
         if self.recorder.last_stop_hung:
-            _log("audio stop deadlocked in CoreAudio; audio kept, "
-                 "audio helper restarted")
-        _log(f"recording stopped ({audio.shape[0] / SAMPLE_RATE:.1f}s, "
-             f"{'process' if process else 'discard'})")
+            _log(
+                "audio stop deadlocked in CoreAudio; audio kept, audio helper restarted"
+            )
+        _log(
+            f"recording stopped ({audio.shape[0] / SAMPLE_RATE:.1f}s, "
+            f"{'process' if process else 'discard'})"
+        )
         if not process:
             if self._busy:
                 self._overlay_show("Transcribing…")
@@ -399,22 +456,29 @@ class HushTypeApp(rumps.App):
                 return
             if guards.is_silent(audio):
                 # never drop a recording without saying so
-                _log(f"dropped {duration:.1f}s recording: no sound from the "
-                     f"microphone (rms {guards.rms(audio):.5f})")
+                _log(
+                    f"dropped {duration:.1f}s recording: no sound from the "
+                    f"microphone (rms {guards.rms(audio):.5f})"
+                )
                 if duration >= 1.0:
-                    _notify("No sound from the microphone. Check the input "
-                            "device and level in System Settings, Sound.")
+                    _notify(
+                        "No sound from the microphone. Check the input "
+                        "device and level in System Settings, Sound."
+                    )
                 return
             started = time.monotonic()
             screen = getattr(self, "_screen", None) or context.Screen()
-            text = self.transcriber.transcribe(guards.boost(audio),
-                                               hints=screen.terms)
-            _log(f"transcribed {len(text)} chars in "
-                 f"{time.monotonic() - started:.1f}s "
-                 f"({len(screen.terms)} screen hints)")
+            text = self.transcriber.transcribe(guards.boost(audio), hints=screen.terms)
+            _log(
+                f"transcribed {len(text)} chars in "
+                f"{time.monotonic() - started:.1f}s "
+                f"({len(screen.terms)} screen hints)"
+            )
             if not text or guards.is_hallucination(text, audio):
-                _log(f"dropped a {len(text)}-char transcript as a likely "
-                     f"hallucination (rms {guards.rms(audio):.5f})")
+                _log(
+                    f"dropped a {len(text)}-char transcript as a likely "
+                    f"hallucination (rms {guards.rms(audio):.5f})"
+                )
                 text = ""
                 return
             # "add Vercel to the dictionary, spelled V E R C E L": an action.
@@ -428,14 +492,21 @@ class HushTypeApp(rumps.App):
                 # before cleanup, which removes "I mean"
                 self._status("Fixing…")
                 text = edits.fix_self_corrections(
-                    text, self.cfg["format_model"], self.cfg["format_timeout_sec"])
+                    text, self.cfg["format_model"], self.cfg["format_timeout_sec"]
+                )
             if self.cleanup_item.state:
                 text = clean(text)
             text = apply_corrections(text, self.cfg["corrections"])
-            text = context.snap(text, list(screen.terms) + guards.dictionary_terms(
-                self.cfg["dictionary_path"]))
-            if self.cfg["command_mode"] and screen.selection.strip() \
-                    and edits.is_edit_instruction(text):
+            text = context.snap(
+                text,
+                list(screen.terms)
+                + guards.dictionary_terms(self.cfg["dictionary_path"]),
+            )
+            if (
+                self.cfg["command_mode"]
+                and screen.selection.strip()
+                and edits.is_edit_instruction(text)
+            ):
                 saved = True  # an instruction, not text to keep
                 notice = self._edit_selection(screen.selection, text)
                 return
@@ -445,8 +516,9 @@ class HushTypeApp(rumps.App):
                 text, saved = "", True
                 notice = self._recall(query)
                 return
-            keep = snippets.extract_save(text, self.cfg["save_phrases"],
-                                         self.cfg["save_as_phrases"])
+            keep = snippets.extract_save(
+                text, self.cfg["save_phrases"], self.cfg["save_as_phrases"]
+            )
             if keep is not None:
                 text = keep[0]
                 notice = self._save_snippet(text, keep[1], audio, duration)
@@ -466,13 +538,18 @@ class HushTypeApp(rumps.App):
             category = style.category_for(
                 getattr(self, "_target_app", "") or "",
                 getattr(self._target_focus, "window", None) or "",
-                self.cfg["app_categories"])
+                self.cfg["app_categories"],
+            )
             chosen = self.cfg["styles"].get(category, "formal")
             if self.polish_item.state and text:
                 self._status("Polishing…")
                 tone = TONE_PROMPTS.get(style.polish_tone(category, chosen))
-                text = polish(text, self.cfg["polish_model"],
-                              self.cfg["polish_timeout_sec"], tone=tone)
+                text = polish(
+                    text,
+                    self.cfg["polish_model"],
+                    self.cfg["polish_timeout_sec"],
+                    tone=tone,
+                )
             text = style.apply(text, chosen, context.is_common)
             if not text and action is None:
                 return
@@ -481,10 +558,9 @@ class HushTypeApp(rumps.App):
                 # save before pasting: a failed or misplaced paste never loses it
                 history.append(text, duration, HISTORY_PATH)
                 saved = True
-                try:
+                # stats are nice to have, never worth a failed paste
+                with contextlib.suppress(OSError):
                     stats.record(STATS_PATH, text, duration)
-                except OSError:
-                    pass  # stats are nice to have, never worth a failed paste
                 if moved:
                     # never guess where to paste; keep it on the clipboard
                     set_clipboard(text)
@@ -527,8 +603,9 @@ class HushTypeApp(rumps.App):
         old = getattr(self, "_edit_watch", None)
         if old is not None:
             old.stop()
-        self._edit_watch = learn.EditWatch(element, pasted, self._learned_from_edit,
-                                           keystrokes=hotkeys.keystroke_count)
+        self._edit_watch = learn.EditWatch(
+            element, pasted, self._learned_from_edit, keystrokes=hotkeys.keystroke_count
+        )
 
     def _learned_from_edit(self, wrong: str, right: str) -> None:
         if not context.is_common(wrong):
@@ -541,16 +618,19 @@ class HushTypeApp(rumps.App):
         # only makes Whisper expect the name
         vocab.add_word(Path(self.cfg["dictionary_path"]), right)
         _log("learned a word from an edit")
-        _notify(f"Learned \"{right}\" from your edit.")
+        _notify(f'Learned "{right}" from your edit.')
 
     # -- Command Mode --------------------------------------------------------
     def _edit_selection(self, selection: str, instruction: str) -> str | None:
         """Rewrite the selected text as spoken and paste it over itself."""
         self._status("Editing selection…")
         try:
-            edited = edits.apply_edit(selection, instruction,
-                                      self.cfg["format_model"],
-                                      self.cfg["format_timeout_sec"])
+            edited = edits.apply_edit(
+                selection,
+                instruction,
+                self.cfg["format_model"],
+                self.cfg["format_timeout_sec"],
+            )
         except edits.EditError as e:
             _log(f"command mode failed: {e}")
             return "Command Mode needs Ollama running"
@@ -563,18 +643,19 @@ class HushTypeApp(rumps.App):
         return "Edited"
 
     # -- saved recordings ----------------------------------------------------
-    def _save_snippet(self, text: str, name: str | None, audio,
-                      duration: float) -> str:
+    def _save_snippet(self, text: str, name: str | None, audio, duration: float) -> str:
         if self.polish_item.state:
             self._status("Polishing…")
-            text = polish(text, self.cfg["polish_model"],
-                          self.cfg["polish_timeout_sec"])
+            text = polish(
+                text, self.cfg["polish_model"], self.cfg["polish_timeout_sec"]
+            )
         self._status("Saving…")
-        title, keywords = snippets.describe(text, self.cfg["classify_model"],
-                                            self.cfg["format_timeout_sec"])
+        title, keywords = snippets.describe(
+            text, self.cfg["classify_model"], self.cfg["format_timeout_sec"]
+        )
         if name:
             title = name[:1].upper() + name[1:]
-        item = snippets.save(SNIPPETS_DIR, text, audio, title, keywords)
+        snippets.save(SNIPPETS_DIR, text, audio, title, keywords)
         history.append(f"[saved] {text}", duration, HISTORY_PATH)
         _log(f"saved a recording ({len(text)} chars)")
         # index it now so the first search later is instant
@@ -582,14 +663,18 @@ class HushTypeApp(rumps.App):
         return f"Saved: {title}"
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
-        return snippets.embed(texts, self.cfg["embed_model"],
-                              self.cfg["embed_timeout_sec"])
+        return snippets.embed(
+            texts, self.cfg["embed_model"], self.cfg["embed_timeout_sec"]
+        )
 
     def _index_snippets(self):
         try:
-            return snippets.ensure_vectors(SNIPPETS_DIR,
-                                           snippets.load_all(SNIPPETS_DIR),
-                                           self._embed, self.cfg["embed_model"])
+            return snippets.ensure_vectors(
+                SNIPPETS_DIR,
+                snippets.load_all(SNIPPETS_DIR),
+                self._embed,
+                self.cfg["embed_model"],
+            )
         except Exception as e:
             _log(f"search by meaning unavailable ({e}); using keywords only")
             return None
@@ -599,7 +684,7 @@ class HushTypeApp(rumps.App):
         if not items:
             return "No saved recordings yet"
         if not query:
-            return "Say what to find after \"paste saved\""
+            return 'Say what to find after "paste saved"'
         self._status("Searching saved recordings…")
         vectors = self._index_snippets()
         query_vec = None
@@ -609,8 +694,9 @@ class HushTypeApp(rumps.App):
             except Exception as e:
                 _log(f"could not embed the search ({e}); using keywords only")
         ranked = snippets.rank(query, items, vectors, query_vec)
-        _log("search top scores: " + ", ".join(
-            f"{score:.2f}" for score, _ in ranked[:3]))
+        _log(
+            "search top scores: " + ", ".join(f"{score:.2f}" for score, _ in ranked[:3])
+        )
         pick = snippets.choose(ranked)
         asked = False
         if pick is None:
@@ -618,10 +704,15 @@ class HushTypeApp(rumps.App):
             if not options:
                 return "No saved recording matches that"
             self._overlay_hide()
-            index = _on_main(lambda: chooser.ask(
-                "Which saved recording?",
-                [f"{s.title}  ({s.created[:10]})\n{snippets.preview(s.text)}"
-                 for s in options]))
+            index = _on_main(
+                lambda: chooser.ask(
+                    "Which saved recording?",
+                    [
+                        f"{s.title}  ({s.created[:10]})\n{snippets.preview(s.text)}"
+                        for s in options
+                    ],
+                )
+            )
             pid = self._target_focus.pid if self._target_focus else None
             if pid:
                 _on_main(lambda: chooser.reactivate(pid))
@@ -631,7 +722,7 @@ class HushTypeApp(rumps.App):
             pick, asked = options[index], True
         if not asked and focus.changed(self._target_focus, focus.snapshot()):
             set_clipboard(pick.text)
-            return f"Copied \"{pick.title}\". Press ⌘V to paste"
+            return f'Copied "{pick.title}". Press ⌘V to paste'
         paste_text(pick.text, self.cfg["clipboard_restore_delay_sec"])
         _log("pasted a saved recording")
         return f"Pasted: {pick.title}"
@@ -643,31 +734,34 @@ class HushTypeApp(rumps.App):
             return
         if self.polish_item.state:
             self._status("Polishing…")
-            note = polish(note, self.cfg["polish_model"],
-                          self.cfg["polish_timeout_sec"])
+            note = polish(
+                note, self.cfg["polish_model"], self.cfg["polish_timeout_sec"]
+            )
         self._status("Tagging…")
-        tags = classify(note, self.cfg["classify_model"],
-                        self.cfg["classify_timeout_sec"])
-        history.append(f"[NOTE] {note}", duration,
-                       HISTORY_PATH)
+        tags = classify(
+            note, self.cfg["classify_model"], self.cfg["classify_timeout_sec"]
+        )
+        history.append(f"[NOTE] {note}", duration, HISTORY_PATH)
         _notify(f"Note saved · {tags['category']} · {tags['emotion']}")
 
     def _format_to_clipboard(self, text: str, target: str, duration: float):
         from hushtype.paster import set_clipboard
+
         self._status(f"Formatting for {target}…")
         prompt = self.cfg["format_profiles"][target]["prompt"].replace(
-            "{name}", self.cfg["signature_name"] or "[Your name]")
+            "{name}", self.cfg["signature_name"] or "[Your name]"
+        )
         try:
-            formatted = format_text(text, prompt, self.cfg["format_model"],
-                                    self.cfg["format_timeout_sec"])
+            formatted = format_text(
+                text, prompt, self.cfg["format_model"], self.cfg["format_timeout_sec"]
+            )
             set_clipboard(formatted)
             _notify(f"Formatted for {target} — copied. Paste where you need it.")
         except FormatError:
             set_clipboard(text)
             _notify("Ollama unavailable — raw text copied instead.")
             formatted = text
-        history.append(f"[{target}] {formatted}", duration,
-                       HISTORY_PATH)
+        history.append(f"[{target}] {formatted}", duration, HISTORY_PATH)
 
     # -- menu callbacks ----------------------------------------------------
     def _toggle_enabled(self, item):
@@ -678,17 +772,22 @@ class HushTypeApp(rumps.App):
         self.cfg["fast_mode"] = bool(item.state)
         save_config(self.cfg)
         self._reconfigure_transcriber()
-        _notify("Fast mode on: quicker, best for English."
-                if item.state else
-                "Accurate mode: best for other languages and names.")
+        _notify(
+            "Fast mode on: quicker, best for English."
+            if item.state
+            else "Accurate mode: best for other languages and names."
+        )
 
     def _toggle_translate(self, item):
         item.state = not item.state
         self.cfg["translate"] = bool(item.state)
         save_config(self.cfg)
         self._reconfigure_transcriber()
-        _notify("Translate mode: speak any language, English gets pasted."
-                if item.state else "Translate off: text pastes in the language you speak.")
+        _notify(
+            "Translate mode: speak any language, English gets pasted."
+            if item.state
+            else "Translate off: text pastes in the language you speak."
+        )
 
     # -- language and hotkey -------------------------------------------------
     def _language_menu(self) -> rumps.MenuItem:
@@ -697,16 +796,17 @@ class HushTypeApp(rumps.App):
         for code, label in MENU_LANGUAGES:
             self._add_language_item(code, label)
         if self.cfg["language"] not in self._language_items:
-            self._add_language_item(self.cfg["language"],
-                                    language_name(self.cfg["language"]))
+            self._add_language_item(
+                self.cfg["language"], language_name(self.cfg["language"])
+            )
         self._language_parent.add(rumps.separator)
-        self._language_parent.add(rumps.MenuItem(
-            "Other language…", callback=self._ask_language))
+        self._language_parent.add(
+            rumps.MenuItem("Other language…", callback=self._ask_language)
+        )
         return self._language_parent
 
     def _add_language_item(self, code: str, label: str) -> None:
-        item = rumps.MenuItem(label,
-                              callback=lambda _, c=code: self._set_language(c))
+        item = rumps.MenuItem(label, callback=lambda _, c=code: self._set_language(c))
         item.state = code == self.cfg["language"]
         if "Other language…" in self._language_parent:
             self._language_parent.insert_before("Other language…", item)
@@ -726,13 +826,17 @@ class HushTypeApp(rumps.App):
         reply = rumps.Window(
             "Type a Whisper language code, for example it (Italian), ko "
             "(Korean), nl (Dutch), fa (Persian) or ta (Tamil).",
-            "Other language", default_text="", ok="Use", cancel="Cancel",
-            dimensions=(220, 24)).run()
+            "Other language",
+            default_text="",
+            ok="Use",
+            cancel="Cancel",
+            dimensions=(220, 24),
+        ).run()
         code = reply.text.strip().lower()
         if not reply.clicked or not code:
             return
         if not is_supported(code):
-            _notify(f"Whisper does not know the language code \"{code}\".")
+            _notify(f'Whisper does not know the language code "{code}".')
             return
         if code not in self._language_items:
             self._add_language_item(code, language_name(code))
@@ -742,8 +846,7 @@ class HushTypeApp(rumps.App):
         parent = rumps.MenuItem("Hotkey")
         self._hotkey_items: dict[str, rumps.MenuItem] = {}
         for key, label in hotkeys.LABELS.items():
-            item = rumps.MenuItem(label,
-                                  callback=lambda _, k=key: self._set_hotkey(k))
+            item = rumps.MenuItem(label, callback=lambda _, k=key: self._set_hotkey(k))
             item.state = key == self.cfg["hotkey"]
             parent.add(item)
             self._hotkey_items[key] = item
@@ -774,6 +877,7 @@ class HushTypeApp(rumps.App):
     def open_window(self, page: str = "home"):
         """Main thread only."""
         from hushtype.window import MainWindow
+
         if self.main_window is None:
             self.main_window = MainWindow(self)
         self.main_window.show(page)
@@ -789,6 +893,7 @@ class HushTypeApp(rumps.App):
 
     def window_state(self) -> dict:
         from hushtype.window import build_state
+
         return build_state(self.cfg, HISTORY_PATH, STATS_PATH)
 
     def save_dictionary(self, words: list[str]) -> None:
@@ -822,8 +927,12 @@ class HushTypeApp(rumps.App):
             return
         self.cfg[key] = value
         save_config(self.cfg)
-        item = {"fast_mode": self.fast_item, "translate": self.translate_item,
-                "polish": self.polish_item, "cleanup": self.cleanup_item}.get(key)
+        item = {
+            "fast_mode": self.fast_item,
+            "translate": self.translate_item,
+            "polish": self.polish_item,
+            "cleanup": self.cleanup_item,
+        }.get(key)
         if item is not None:
             item.state = value
         if key in ("fast_mode", "translate"):
@@ -856,8 +965,8 @@ class HushTypeApp(rumps.App):
                 self.hotkey.restart()
                 _log("hotkey tap re-created")
                 _notify("Hotkey re-armed after a permission change.")
-            except Exception:
-                pass  # permission fully revoked; the board will surface it
+            except Exception as e:  # permission fully revoked; the board shows it
+                _log(f"hotkey re-arm failed: {type(e).__name__}")
         self.hotkey.resync()
 
     def _open_board(self):
@@ -893,14 +1002,22 @@ class HushTypeApp(rumps.App):
         wrong = rumps.Window(
             f"Last dictation:\n\n{shown}\n\nWhich word or words came out wrong? "
             "Type them exactly as they appear.",
-            "Fix a word", default_text="", ok="Next", cancel="Cancel",
-            dimensions=(320, 24)).run()
+            "Fix a word",
+            default_text="",
+            ok="Next",
+            cancel="Cancel",
+            dimensions=(320, 24),
+        ).run()
         if not wrong.clicked or not wrong.text.strip():
             return
         right = rumps.Window(
-            f"What did you mean instead of \"{wrong.text.strip()}\"?",
-            "Fix a word", default_text="", ok="Save", cancel="Cancel",
-            dimensions=(320, 24)).run()
+            f'What did you mean instead of "{wrong.text.strip()}"?',
+            "Fix a word",
+            default_text="",
+            ok="Save",
+            cancel="Cancel",
+            dimensions=(320, 24),
+        ).run()
         if not right.clicked or not right.text.strip():
             return
         fixed = self.learn_correction(wrong.text, right.text)
@@ -908,8 +1025,9 @@ class HushTypeApp(rumps.App):
             set_clipboard(fixed)
             _notify("Learned. The fixed last dictation is on your clipboard.")
         else:
-            _notify(f"Learned: \"{wrong.text.strip()}\" will become "
-                    f"\"{right.text.strip()}\".")
+            _notify(
+                f'Learned: "{wrong.text.strip()}" will become "{right.text.strip()}".'
+            )
 
     def learn_correction(self, wrong: str, right: str) -> str | None:
         """Save a correction (and a new name to the dictionary) and return the
@@ -934,10 +1052,15 @@ class HushTypeApp(rumps.App):
             corrections[heard.lower()] = word
             self.cfg["corrections"] = corrections
             save_config(self.cfg)
-        _log(f"dictionary word {'added' if added else 'already present'}"
-             f"{', with a correction' if heard else ''}")
-        return (f"Added \"{word}\" to your dictionary" if added
-                else f"\"{word}\" is already in your dictionary")
+        _log(
+            f"dictionary word {'added' if added else 'already present'}"
+            f"{', with a correction' if heard else ''}"
+        )
+        return (
+            f'Added "{word}" to your dictionary'
+            if added
+            else f'"{word}" is already in your dictionary'
+        )
 
     def _open_snippets(self, _):
         SNIPPETS_DIR.mkdir(parents=True, exist_ok=True)
@@ -951,6 +1074,7 @@ class HushTypeApp(rumps.App):
 
 def main():
     from AppKit import NSApplication
+
     # Accessory policy: menu-bar only. Never a Dock icon (or Python rocket),
     # even if bundle association fails.
     NSApplication.sharedApplication().setActivationPolicy_(1)

@@ -1,4 +1,5 @@
 import numpy as np
+
 from hushtype import guards
 
 
@@ -26,8 +27,10 @@ def test_prompt_puts_screen_hints_before_the_dictionary(tmp_path):
     p.write_text("Priya\n")
     prompt = guards.build_initial_prompt(str(p), ("HushType", "hushtype"))
     assert prompt == "Context: HushType, hushtype. Glossary: Priya."
-    assert guards.build_initial_prompt(str(tmp_path / "none.txt"),
-                                       ("HushType",)) == "Context: HushType."
+    assert (
+        guards.build_initial_prompt(str(tmp_path / "none.txt"), ("HushType",))
+        == "Context: HushType."
+    )
 
 
 def test_silence_detection():
@@ -63,7 +66,7 @@ def test_boost_raises_quiet_audio_to_speaking_level():
 
 
 def test_boost_caps_gain_and_leaves_loud_audio_alone():
-    assert guards.rms(guards.boost(_noise(0.0005))) < 0.02   # at most 30x
+    assert guards.rms(guards.boost(_noise(0.0005))) < 0.02  # at most 30x
     loud = _noise(0.1)
     assert guards.boost(loud) is loud
     assert guards.boost(np.zeros(10, dtype=np.float32)).max() == 0.0
