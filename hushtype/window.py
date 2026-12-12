@@ -209,7 +209,7 @@ class MainWindow:
         )
 
     # -- showing ------------------------------------------------------------
-    def show(self, page: str = "home"):
+    def show(self, page: str = "home") -> None:
         install_edit_menu()
         self._page = page
         if self._loaded:
@@ -225,7 +225,7 @@ class MainWindow:
         js = f"window.hushtype && window.hushtype.receive({json.dumps(payload)})"
         self._web.evaluateJavaScript_completionHandler_(js, None)
 
-    def push_state(self):
+    def push_state(self) -> None:
         self._send({"type": "state", "state": self.app.window_state()})
         threading.Thread(target=self._push_slow_checks, daemon=True).start()
 
@@ -238,7 +238,7 @@ class MainWindow:
         AppHelper.callAfter(self._send, payload)
 
     # -- messages from the page ----------------------------------------------
-    def handle(self, msg: dict):
+    def handle(self, msg: dict) -> None:
         action = msg.get("action")
         app = self.app
         if action == "ready":

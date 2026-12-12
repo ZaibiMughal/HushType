@@ -1,8 +1,13 @@
 # Architecture
 
 HushType is a menu bar app written in Python. `hushtype/app.py`
-(`HushTypeApp`, built on `rumps`) orchestrates everything; almost every
-other module is small, pure and unit tested on its own.
+(`HushTypeApp`, built on `rumps`) is the orchestrator: startup, the hotkey,
+recording, the job queue, the icon and the overlay. It is assembled from two
+mixins in their own files: `pipeline.py` (`PipelineMixin`, from audio to
+pasted text) and `menu.py` (`MenuMixin`, the menu bar and the actions the
+window calls). `runtime.py` holds the shared log, notification and main
+thread helpers. Almost every other module is small, pure and unit tested on
+its own.
 
 The Python package is `hushtype`. Data lives in
 `~/Library/Application Support/HushType/` (versions before 1.1 used
@@ -27,7 +32,7 @@ This is the part that is easy to get wrong.
   its recording started), and progress text never covers a newer
   recording's overlay.
 - **UI.** AppKit is not thread safe. Every icon, overlay and notification
-  change hops to the main thread with `AppHelper.callAfter`; `_on_main` does
+  change hops to the main thread with `AppHelper.callAfter`; `runtime.on_main` does
   the same and waits for a result (used by the chooser dialog). `rumps.Timer`
   callbacks run on the main loop, so they start a thread before any network
   work.
@@ -38,7 +43,7 @@ This is the part that is easy to get wrong.
 
 ## Dictation pipeline
 
-`HushTypeApp._process_inner`, in order:
+`PipelineMixin._process_inner` (`pipeline.py`), in order:
 
 1. **Guards** (`guards.py`): drop recordings that are too short or truly
    silent, boost quiet audio to a normal level, and drop typical Whisper
@@ -117,7 +122,7 @@ started. The page is local only (a strict Content Security Policy, and
 navigation limited to the file), sets all data as text, and talks to the
 app through one script message handler. `build_state` assembles everything
 the page shows; each message is validated and applied through
-`HushTypeApp.set_option` or a small app method, then fresh state is sent
+`MenuMixin.set_option` (`menu.py`) or a small app method, then fresh state is sent
 back.
 
 ## Style and learning

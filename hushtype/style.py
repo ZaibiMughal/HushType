@@ -9,6 +9,7 @@ When AI polish is on, the style also sets the tone of the rewrite.
 """
 
 import re
+from collections.abc import Callable
 
 STYLES = ("formal", "casual", "very_casual")
 CATEGORIES = ("personal", "work", "email", "code", "other")
@@ -26,7 +27,9 @@ def category_for(app: str, window: str, app_categories: dict[str, list[str]]) ->
     return "other"
 
 
-def apply(text: str, style: str, is_common=lambda w: True) -> str:
+def apply(
+    text: str, style: str, is_common: Callable[[str], bool] = lambda w: True
+) -> str:
     """Reshape text for a style. is_common(word) says whether a capitalized
     sentence-start word is ordinary English (so "Priya" keeps its capital in
     very casual style while "Sure" becomes "sure")."""
