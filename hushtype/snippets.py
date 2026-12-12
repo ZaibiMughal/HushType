@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -216,7 +217,10 @@ def query_text(query: str) -> str:
 
 
 def ensure_vectors(
-    root: Path, items: list[Snippet], embed_fn, model: str
+    root: Path,
+    items: list[Snippet],
+    embed_fn: Callable[[list[str]], list[list[float]]],
+    model: str,
 ) -> dict[str, list[float]]:
     """Search vectors for every snippet, embedding only new or edited ones."""
     index_path = root / "index.json"

@@ -4,6 +4,10 @@ import shutil
 from pathlib import Path
 
 CONFIG_DIR = Path.home() / "Library" / "Application Support" / "HushType"
+HISTORY_PATH = CONFIG_DIR / "history.jsonl"
+RECORDINGS_DIR = CONFIG_DIR / "recordings"  # the last few, for "transcribe again"
+SNIPPETS_DIR = CONFIG_DIR / "snippets"  # recordings saved with "save this"
+STATS_PATH = CONFIG_DIR / "stats.json"
 # Where versions before 1.1 kept everything; moved once by migrate_legacy_dir.
 LEGACY_DIR = Path.home() / ".flowlocal"
 
