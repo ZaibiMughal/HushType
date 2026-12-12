@@ -30,16 +30,16 @@ Runtime logs from the bundled app go to `~/Library/Logs/HushType.log`.
 
 ## Architecture
 
-`hushtype/app.py` (`HushTypeApp`, a `rumps` menu-bar app) is the orchestrator; most other modules are small, pure, and unit tested in isolation.
+`hushtype/app.py` (`HushTypeApp`, a `rumps` menu-bar app) is the orchestrator: startup, hotkey, recording, job queue, icon and overlay. It mixes in `PipelineMixin` (`pipeline.py`: audio to pasted text, plus `Target`) and `MenuMixin` (`menu.py`: menu items, callbacks and the methods the window calls); `runtime.py` has the shared `log`, `notify`, `on_main` and `watch` helpers, and data paths (`HISTORY_PATH` and friends) live in `config.py`. Most other modules are small, pure, and unit tested in isolation.
 
 **Threading model.** The hotkey is a listen-only Quartz `CGEventTap` on the main run loop (`hotkey.py`; pynput was abandoned because it crashes inside an app bundle). The press/release/double-tap state machine is pure logic in `tapstate.py`. Recordings are queued to one job worker (`_job_loop`), so a new recording can start while the previous one is processed; each job carries a `Target` (app, focus, on-screen context captured at record start). Pipeline progress uses `_status`, which never covers a newer recording's overlay; all UI changes (icon, overlay) must hop to the main thread via `AppHelper.callAfter`. `rumps.Timer` callbacks fire on the main loop, so they must spawn a thread before doing network work. A 10s watchdog re-arms the event tap, since macOS kills taps on permission changes.
 
-**Dictation pipeline** (`HushTypeApp._process`), in order:
+**Dictation pipeline** (`PipelineMixin._process_inner` in `pipeline.py`), in order:
 1. `guards`: drop too-short or silent audio, and drop known Whisper hallucinations ("thank you", etc.) on low-energy audio.
 2. `transcriber`: `mlx_whisper` with single-pass decoding and an `initial_prompt` of screen hints (`context.py`: distinctive words from the focused window title and field, via Accessibility, never stored or logged) followed by the dictionary glossary (last, because Whisper keeps only the last ~220 prompt tokens). Model choice: accurate (`large-v3-turbo`), fast mode, or translate mode (`whisper-small`, because turbo cannot translate).
 3. `vocab.extract_add_word` first: "add Vercel to the dictionary, spelled V E R C E L" is an action (adds the word, and the misheard form as a correction), never pasted. Then `edits.fix_self_corrections` ("no wait", only when a correction phrase was spoken; the LLM answer is used only if it adds no words), `cleanup.clean` (rule-based filler removal), `cleanup.apply_corrections` (`corrections` map), then `context.snap` (near misses of screen and dictionary terms get their exact spelling). If an editable selection existed at record start and `edits.is_edit_instruction`, Command Mode rewrites the selection and pastes over it instead of routing.
 4. Routing, first match wins:
-   - `snippets` recall ("paste saved <description>"): hybrid search (Ollama `nomic-embed-text` vectors cached in `snippets/index.json`, plus keyword overlap) over saved recordings. A confident match is pasted; otherwise `chooser.ask` (NSAlert on the main thread via `_on_main`) lists the top 3.
+   - `snippets` recall ("paste saved <description>"): hybrid search (Ollama `nomic-embed-text` vectors cached in `snippets/index.json`, plus keyword overlap) over saved recordings. A confident match is pasted; otherwise `chooser.ask` (NSAlert on the main thread via `runtime.on_main`) lists the top 3.
    - `snippets.extract_save` ("... Save this." / "... Save as <name>."): titled by `classify_model`, stored as a folder with `snippet.md` + `audio.wav` under `<data>/snippets/`. Never pasted.
    - `notes.extract_note` ("note to self ..."): polish, tag with `classify`, keep it in history. Never pasted.
    - `formatter.extract_format_target` ("... format it for WhatsApp", or an early "this ticket is for ..." declaration that implies Linear): rewritten by the larger `format_model` and copied to the clipboard only. Never pasted.
@@ -48,7 +48,7 @@ Runtime logs from the bundled app go to `~/Library/Logs/HushType.log`.
 
 **LLM roles** (all via Ollama at `localhost:11434`, shared `_post_json` in `polish.py`): `polish_model` and `classify_model` use `qwen2.5:1.5b` because they sit in the paste path; `format_model` uses `qwen2.5:3b` because formatting is off the paste path and needs fidelity. `polish` silently falls back to the input text on failure; `format_text` raises `FormatError` and the app copies the raw text instead. Prompt quality work (anti-fluff rules, no invented numbers, ticket templates) lives in `formatter._PROMPT` and the `format_profiles` prompts in `config.py`.
 
-**Window.** `window.py` hosts the local page `resources/ui/index.html` (Home, Dictionary, Style, Settings, Getting started) in a WKWebView; page messages are validated in `MainWindow.handle` and applied through `HushTypeApp.set_option` (which keeps menu checkmarks in step) or small app methods. Never set page data with innerHTML, and never load remote content.
+**Window.** `window.py` hosts the local page `resources/ui/index.html` (Home, Dictionary, Style, Settings, Getting started) in a WKWebView; page messages are validated in `MainWindow.handle` and applied through `MenuMixin.set_option` (which keeps menu checkmarks in step) or small app methods. Never set page data with innerHTML, and never load remote content.
 
 **Config.** `config.DEFAULTS` is the single source of truth; `<data>/config.json` is shallow-merged over it (a user-saved nested dict like `format_profiles` fully replaces the default one). Menu toggles write back via `save_config`.
 
@@ -56,4 +56,4 @@ Runtime logs from the bundled app go to `~/Library/Logs/HushType.log`.
 
 ## Testing conventions
 
-Tests avoid real network and Ollama by monkeypatching `polish._post_json` (and `edits._post_json`, which the app flow tests fake by default so no test reaches Ollama). Path-taking functions accept explicit paths so tests use `tmp_path` instead of the real data folder. Formatter and cleanup changes are usually driven by real dictation phrasings, so add the exact phrasing as a test case.
+Tests avoid real network and Ollama by monkeypatching `polish._post_json` (and `edits._post_json`, which the app flow tests fake by default so no test reaches Ollama). `tests/test_app_flow.py` drives the real pipeline with fakes; patch names where they are looked up, which for the pipeline is `hushtype.pipeline` (paths, `paste_text`, `log`, `notify`, the LLM calls), not `hushtype.app`. Path-taking functions accept explicit paths so tests use `tmp_path` instead of the real data folder. Formatter and cleanup changes are usually driven by real dictation phrasings, so add the exact phrasing as a test case.

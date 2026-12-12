@@ -88,7 +88,7 @@ class EditWatch:
         self._stop = threading.Event()
         threading.Thread(target=self._run, daemon=True).start()
 
-    def stop(self):
+    def stop(self) -> None:
         """Finish early (a new recording started): learn from what was seen."""
         self._stop.set()
 
