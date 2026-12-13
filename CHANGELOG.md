@@ -6,6 +6,8 @@ All notable changes to HushType are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-14
+
 ### Added
 
 - Names spelled from the screen: the window title, the text around the
@@ -27,8 +29,8 @@ All notable changes to HushType are listed here. The format follows
 - Writing style per kind of app: formal, casual or very casual.
 - Recording while the last recording is still being transcribed; dictations
   are pasted in order, each where it was recorded.
-- CHANGELOG, a comparison with other open source dictation apps and an
-  honest limits section in the README.
+- A changelog, and a README with a comparison with other open source
+  dictation apps and an honest limits section.
 
 ### Changed
 
@@ -70,5 +72,6 @@ First public release.
 - Never loses words: if focus moved or pasting failed, the text goes to the
   clipboard and history; the last 5 recordings can be transcribed again.
 
-[Unreleased]: https://github.com/ZaibiMughal/HushType/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ZaibiMughal/HushType/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/ZaibiMughal/HushType/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ZaibiMughal/HushType/releases/tag/v1.0.0
