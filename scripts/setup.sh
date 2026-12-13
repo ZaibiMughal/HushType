@@ -43,14 +43,38 @@ say "Creating .venv and installing dependencies"
 echo "Dependencies installed"
 
 say "Optional: local AI features (Ollama)"
-if command -v ollama >/dev/null 2>&1; then
-  echo "Ollama found. Pulling the small models used for polish, titles and search (about 3.4 GB)."
-  ollama pull qwen2.5:1.5b || echo "Could not pull qwen2.5:1.5b; AI polish will be skipped."
-  ollama pull qwen2.5:3b || echo "Could not pull qwen2.5:3b; platform formatting will copy raw text."
-  ollama pull nomic-embed-text || echo "Could not pull nomic-embed-text; saved recordings search will match words only."
+# model, what it is for, what happens without it
+MODELS="qwen2.5:1.5b|AI polish and titles|AI polish will be skipped
+qwen2.5:3b|formatting, self corrections and Command Mode|those features will step aside
+nomic-embed-text|search saved recordings by meaning|search will match words only"
+if ! command -v ollama >/dev/null 2>&1; then
+  echo "Ollama not installed. Dictation works fully without it."
+  echo "For self corrections, Command Mode, polish and formatting: https://ollama.com, then run this script again."
 else
-  echo "Ollama not installed. Dictation works without it."
-  echo "For AI polish, formatting and search by meaning: https://ollama.com, then run this script again."
+  INSTALLED="$(ollama list 2>/dev/null | awk 'NR>1{print $1}')"
+  MISSING=""
+  while IFS='|' read -r model _ _; do
+    echo "$INSTALLED" | grep -qx "$model\(:latest\)\?" || MISSING="$MISSING $model"
+  done <<< "$MODELS"
+  if [ -z "$MISSING" ]; then
+    echo "Ollama models already installed."
+  else
+    echo "Ollama found. Missing models:$MISSING (up to 3.2 GB in total)."
+    ANSWER="n"
+    if [ -t 0 ]; then
+      read -r -p "Download them now? You can also do it later by running this script again. [Y/n] " ANSWER
+      ANSWER="${ANSWER:-y}"
+    else
+      echo "Not an interactive terminal: skipping the download."
+    fi
+    if [ "$ANSWER" = "y" ] || [ "$ANSWER" = "Y" ]; then
+      while IFS='|' read -r model purpose without; do
+        case " $MISSING " in *" $model "*) ;; *) continue ;; esac
+        echo "Pulling $model ($purpose)"
+        ollama pull "$model" || echo "Could not pull $model; $without."
+      done <<< "$MODELS"
+    fi
+  fi
 fi
 
 say "Building HushType.app"

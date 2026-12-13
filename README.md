@@ -72,7 +72,8 @@ read in an afternoon.
   GPU, needs both.
 - **Install from source.** You need git and Python 3.11+. The app is built
   on your Mac and runs the code from the folder you cloned, so keep it.
-- **About 1.6 GB** for the speech model, downloaded once on first launch.
+- **About 2.8 GB of disk:** 1.6 GB for the speech model, downloaded once
+  on first launch, and 1.2 GB of Python dependencies.
 - **The smart rewrites need Ollama.** Self corrections, Command Mode, AI
   polish and formatting use small local models (Qwen 2.5). Without Ollama
   dictation works fully and those features step aside. Small models can be
@@ -112,10 +113,12 @@ cd HushType
 ./scripts/setup.sh
 ```
 
-The script checks your Mac, installs dependencies into `.venv`, pulls the
-Ollama models if Ollama is installed, and builds
+The script checks your Mac, installs dependencies into `.venv`, offers to
+download the Ollama models if Ollama is installed, and builds
 `/Applications/HushType.app` on your Mac (so macOS shows no download
-warning). Keep the cloned folder where it is: the app runs the code inside
+warning). From clone to first dictation takes about 5 minutes on a typical
+connection, most of it downloading; the optional Ollama models add a few
+more. Keep the cloned folder where it is: the app runs the code inside
 it, so `git pull` and a relaunch is all an update needs.
 
 **First launch.** Open HushType from Applications. A microphone icon
@@ -133,8 +136,9 @@ menu bar icon stops showing the busy state, hold Right Option and speak.
 
 | Disk | |
 |---|---|
+| Python dependencies (`.venv`) | About 1.2 GB |
 | Whisper model | About 1.6 GB |
-| Optional Ollama models | About 3.4 GB |
+| Optional Ollama models | About 3.2 GB |
 
 ## Use
 

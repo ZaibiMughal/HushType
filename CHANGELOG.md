@@ -39,6 +39,8 @@ All notable changes to HushType are listed here. The format follows
   `runtime.py`.
 - Ruff lint and format checks run in CI next to the tests.
 - pyobjc 13.1, numpy 2.5.5, pytest 9.2.0, and newer GitHub Actions.
+- `setup.sh` skips Ollama models that are already installed and asks
+  before downloading the others, so a first install stays short.
 
 ### Removed
 
