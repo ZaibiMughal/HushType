@@ -3,57 +3,91 @@
 [![tests](https://github.com/ZaibiMughal/HushType/actions/workflows/tests.yml/badge.svg)](https://github.com/ZaibiMughal/HushType/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Free, private voice dictation for macOS. Hold a key, speak, release: clean
-text appears wherever your cursor is. Speech recognition runs entirely on your
-Mac with OpenAI's Whisper model, so there is no account, no subscription, no
-word limit, and nothing you say leaves your computer.
+**Dictation for the Mac that spells the names on your screen, understands
+"no wait", and learns the words you correct.** Hold a key, speak, let go:
+clean text appears at your cursor. Everything runs on your Mac.
+
+> Apple Silicon (M1 or newer) and macOS 14 Sonoma or newer only. You build
+> it from source with one script; there is no download yet.
 
 ![HushType demo: hold Right Option, speak, and the text appears where you type](docs/demo.gif)
 
-## Features
+## The problems it solves
 
-- **Dictate anywhere.** Hold Right Option, speak, release. Works in any app
-  that accepts typing: Slack, Mail, WhatsApp, your code editor, the browser.
-- **About 100 languages.** Auto detects what you speak, or pick one from the
-  menu. Mixed language speech works too.
-- **Hands free.** Double tap the hotkey to keep recording without holding it.
-- **Keep talking.** Start the next recording while the last one is still
-  being transcribed; they are pasted in order.
-- **Names spelled right.** HushType reads the names on your screen (the
-  window title, the text around your cursor, and the visible page in
-  browsers and web apps), so a project name you can see is a project name
-  it spells correctly.
-- **Learns your words.** Teach a word by voice ("add Vercel to the
-  dictionary"), from the menu, or just by fixing a name right after it is
-  pasted: HushType notices and remembers it.
-- **Your style per app.** Formal in email, casual in chats, very casual if
-  you like, set once on the Style page. Works without any AI model.
-- **A real home.** The HushType window shows your words this week, speaking
-  speed and time saved, your recent dictations, your dictionary and every
-  setting. First launch opens a short Getting started guide.
-- **Self-corrections.** "Let's meet Tuesday, no wait, Wednesday" becomes
-  "Let's meet Wednesday".
-- **Command Mode.** Select text, hold the hotkey and say "make this shorter",
-  "turn this into bullet points" or "translate this to Urdu".
-- **Voice submit.** End with "and send" to paste and press Enter.
-- **Translate to English.** Speak any language, get English text.
-- **Clean output.** Filler words ("um", "uh") removed, your custom spellings
-  applied. Optional AI polish rewrites speech into clear prose.
-- **Format for a platform.** "...format it for Gmail" turns a ramble into an
-  email, a LinkedIn post, a Linear ticket and more.
-- **Saved recordings.** "...save this" keeps a dictation; later, "paste saved
-  the pricing reply" finds it by meaning and pastes it.
-- **Never loses your words.** If pasting fails or you switched windows, the
-  text goes to the clipboard and history instead. The last 5 recordings can
-  be transcribed again from the menu.
+Speech to text is easy now. Getting text you do not have to fix is not.
+
+- **Names come out wrong.** Whisper hears "super base" and "hash type". When
+  you start speaking, HushType reads the names in front of you (the window
+  title, the text around your cursor, the visible page in a browser) and
+  hands them to Whisper as hints, then snaps near misses to the exact
+  spelling. It does this on your Mac with plain code, no language model and
+  no network.
+- **People correct themselves mid sentence.** "Let's meet Tuesday, no wait,
+  Wednesday" is pasted as "Let's meet Wednesday". The local model is only
+  asked when you said a correction phrase, and its answer is thrown away if
+  it adds a single word you did not say.
+- **You fix the same word again and again.** Correct a name right after it
+  is pasted and HushType learns it. Or say "when I say versal, it is
+  V E R C E L, add it to the dictionary". Or use "Fix a word in the last
+  dictation". Each fix applies to every dictation after it.
+- **You need to rework text, not just type it.** Select text and say "make
+  this shorter" or "translate this to Urdu" (Command Mode). End a dictation
+  with "format it for Gmail" to get an email.
+- **You say the same things often.** End with "save this"; later say "paste
+  saved the pricing reply" and it is found by meaning and pasted.
+- **A paste into the wrong window loses your words.** If you switch windows
+  while it transcribes, HushType keeps the text on the clipboard and in
+  history instead of guessing. You can start the next recording while the
+  last one is still being transcribed.
+
+It also does the basics: about 100 languages, hands free mode, "and send"
+to press Enter, filler word removal, a writing style per kind of app
+(formal in email, casual in chats), and a window with your stats, history,
+dictionary and settings.
+
+![The HushType window, Settings page](docs/settings.png)
+
+## How it compares
+
+Other good open source dictation apps exist. This is what each project's own
+README said in December 2026; check them for the current state.
+
+| | HushType | [Handy](https://github.com/cjpais/Handy) | [FreeFlow](https://github.com/zachlatta/freeflow) | [OpenWhispr](https://github.com/OpenWhispr/openwhispr) | [VoiceInk](https://github.com/Beingpax/VoiceInk) |
+|---|---|---|---|---|---|
+| Platforms | macOS (Apple Silicon) | macOS, Windows, Linux | macOS | macOS, Windows, Linux | macOS 15+ |
+| Speech recognition | On device | On device | Cloud API (Groq) by default, local server optional | On device or cloud, your choice | On device |
+| Spelling from screen context | On device, no language model | | Through the configured language model | | "Context aware" AI |
+| Edit selected text by voice | Local model (Ollama) | | Edit Mode | Assistant hotkey | |
+| Download | Build from source | Yes | Yes | Yes | Paid license, free trial |
+| Licence | MIT | MIT | MIT | MIT | GPL v3 |
+
+A blank cell means the README did not mention it. Pick Handy for Windows or
+Linux, OpenWhispr for meeting notes, and HushType if you want the fixes
+above with nothing leaving your Mac, in a small Python codebase you can
+read in an afternoon.
+
+## Honest limits
+
+- **Apple Silicon and macOS 14+ only.** MLX, which runs Whisper on the Mac's
+  GPU, needs both.
+- **Install from source.** You need git and Python 3.11+. The app is built
+  on your Mac and runs the code from the folder you cloned, so keep it.
+- **About 1.6 GB** for the speech model, downloaded once on first launch.
+- **The smart rewrites need Ollama.** Self corrections, Command Mode, AI
+  polish and formatting use small local models (Qwen 2.5). Without Ollama
+  dictation works fully and those features step aside. Small models can be
+  steered by text inside a selection, so read Command Mode results before
+  sending text someone else wrote.
+- **Voice commands are English** by default. You can add phrases in your
+  language in the settings file (see [Languages](#languages)).
 
 ## Privacy
 
 - Speech is transcribed on your Mac. Audio is never uploaded.
 - The optional AI features use [Ollama](https://ollama.com), which also runs
   locally.
-- Network is used only to download the speech model, once. HushType has no
-  account, no cloud and no telemetry.
+- The network is used only to download the speech model, once. HushType has
+  no account, no cloud and no telemetry.
 - To spell names right, HushType reads the focused window's title and the
   text near your cursor when you start a recording. That text stays in
   memory for that one dictation and is never saved, logged or sent anywhere.
@@ -62,22 +96,15 @@ word limit, and nothing you say leaves your computer.
   seconds after pasting, only to spot a name you corrected. It counts key
   presses (never which keys) so it only learns changes you typed. Stats keep
   daily word counts only, never text.
-- Everything HushType stores is in `~/Library/Application Support/HushType/` (settings, history, the
-  last 5 recordings, saved recordings). The log at
-  `~/Library/Logs/HushType.log` records timings and sizes, never your
-  words.
-
-## Requirements
-
-| | |
-|---|---|
-| Mac | Apple Silicon (M1 or newer). Intel Macs are not supported. |
-| macOS | 14 Sonoma or newer |
-| Python | 3.11 or newer from [python.org](https://www.python.org/downloads/macos/) or Homebrew (`brew install python@3.13`) |
-| Disk | About 1.6 GB for the Whisper model, plus about 3.4 GB if you add the optional Ollama models |
-| Ollama | Optional. Needed only for AI polish, platform formatting, note tagging and search by meaning |
+- Everything HushType stores is in `~/Library/Application Support/HushType/`
+  (settings, history, the last 5 recordings, saved recordings). The log at
+  `~/Library/Logs/HushType.log` records timings and sizes, never your words.
 
 ## Install
+
+You need an Apple Silicon Mac on macOS 14 or newer, git, and Python 3.11 or
+newer from [python.org](https://www.python.org/downloads/macos/) or Homebrew
+(`brew install python@3.13`).
 
 ```bash
 git clone https://github.com/ZaibiMughal/HushType.git
@@ -87,19 +114,27 @@ cd HushType
 
 The script checks your Mac, installs dependencies into `.venv`, pulls the
 Ollama models if Ollama is installed, and builds
-`/Applications/HushType.app`. Keep the cloned folder where it is: the app
-runs the code inside it, so `git pull` and a relaunch is all an update needs.
+`/Applications/HushType.app` on your Mac (so macOS shows no download
+warning). Keep the cloned folder where it is: the app runs the code inside
+it, so `git pull` and a relaunch is all an update needs.
 
 **First launch.** Open HushType from Applications. A microphone icon
-appears in the menu bar. The first launch downloads the Whisper model (about
-1.6 GB) and asks for three permissions in System Settings, Privacy & Security:
+appears in the menu bar and a short Getting started guide opens. The first
+launch downloads the Whisper model (about 1.6 GB) and asks for three
+permissions in System Settings, Privacy & Security:
 
 1. **Microphone**, to hear you.
 2. **Input Monitoring**, to notice the hotkey.
-3. **Accessibility**, to paste the text at your cursor.
+3. **Accessibility**, to paste the text at your cursor and read names on
+   screen.
 
 Use **Permissions…** in the menu any time to see which are missing. When the
 menu bar icon stops showing the busy state, hold Right Option and speak.
+
+| Disk | |
+|---|---|
+| Whisper model | About 1.6 GB |
+| Optional Ollama models | About 3.4 GB |
 
 ## Use
 

@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to HushType are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+
+- Names spelled from the screen: the window title, the text around the
+  cursor and the visible page in browsers become hints for Whisper, and near
+  misses are snapped to the exact spelling, also by sound ("Versaul" becomes
+  "Vercel"). Runs on the Mac without a language model; nothing is stored.
+- Self corrections: "Tuesday, no wait, Wednesday" keeps only "Wednesday".
+- Command Mode: select text and say what to do with it ("make this
+  shorter"); the result is pasted over the selection.
+- Learn from your edits: fix a name right after it is pasted and it is
+  remembered.
+- Add a word by voice: "add Vercel to the dictionary, spelled V E R C E L",
+  or spell it first and say "add it to the dictionary". The misheard form
+  becomes a correction.
+- "Fix a word in the last dictation…" in the menu.
+- The HushType window: Home (words, speaking speed, time saved, recent
+  dictations), Dictionary, Style, Settings and a Getting started guide on
+  first launch.
+- Writing style per kind of app: formal, casual or very casual.
+- Recording while the last recording is still being transcribed; dictations
+  are pasted in order, each where it was recorded.
+- CHANGELOG, a comparison with other open source dictation apps and an
+  honest limits section in the README.
+
+### Changed
+
+- The Python package is now `hushtype`, and data lives in
+  `~/Library/Application Support/HushType/`. Data in `~/.flowlocal/` is moved
+  there once, on first launch, without overwriting anything.
+- `app.py` is split into the orchestrator, `pipeline.py`, `menu.py` and
+  `runtime.py`.
+- Ruff lint and format checks run in CI next to the tests.
+- pyobjc 13.1, numpy 2.5.5, pytest 9.2.0, and newer GitHub Actions.
+
+### Removed
+
+- Cloud sync and the web dashboard. HushType is fully offline: the only
+  network use is the one time model download and the optional local Ollama.
+
+### Fixed
+
+- The one time data move no longer skips when an empty HushType folder
+  already exists.
+
+## [1.0.0] - 2026-12-04
+
+First public release.
+
+### Added
+
+- Hold a key, speak, release: text is transcribed on the Mac with Whisper
+  large-v3-turbo on MLX and pasted at the cursor.
+- About 100 languages with auto detect or a fixed language, fast mode, and
+  translate to English.
+- Hands free recording (double tap), "and send" to press Enter, filler word
+  removal, a corrections list and a dictionary.
+- Optional local AI through Ollama: polish, "format it for" WhatsApp, Gmail,
+  Notion, Linear or LinkedIn, and notes to self.
+- Saved recordings: "save this", then "paste saved …" finds one by meaning.
+- Never loses words: if focus moved or pasting failed, the text goes to the
+  clipboard and history; the last 5 recordings can be transcribed again.
+
+[Unreleased]: https://github.com/ZaibiMughal/HushType/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ZaibiMughal/HushType/releases/tag/v1.0.0

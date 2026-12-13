@@ -41,8 +41,10 @@ threading rules that keep the app from freezing.
 ## Pull requests
 
 1. Fork, create a branch, make your change with tests.
-2. Run `pytest` and make sure it passes.
-3. If you changed behaviour users can see, update README.md.
+2. Run `pytest`, `ruff check .` and `ruff format --check .` and make sure
+   they pass (CI runs the same).
+3. If you changed behaviour users can see, update README.md and add a line
+   under Unreleased in CHANGELOG.md.
 4. Open the pull request and describe what you changed and how you tested
    it (for audio changes: which mic, which language).
 

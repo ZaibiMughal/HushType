@@ -69,7 +69,8 @@ This is the part that is easy to get wrong.
      top 3.
    - "... save this" / "save as <name>": stored as a folder with
      `snippet.md` and `audio.wav`. Never pasted.
-   - "note to self ...": polished, tagged by `classify.py`, kept in history.
+   - "note to self ..." (phrase matched by `notes.py`): polished, tagged by
+     `classify.py`, kept in history.
      Never pasted.
    - "... format it for <platform>" (`formatter.py`): rewritten by the
      larger local model and copied to the clipboard. Never pasted.
@@ -112,7 +113,8 @@ Monitoring and Accessibility to HushType rather than to Python. The
 bundle points `PYTHONPATH` at the repo's `.venv` and runs the repo's code, so
 edits take effect on relaunch. The launcher rotates the log at 5 MB.
 `permissions.py` and `board.py` check permissions and show the permission
-window.
+window. `autostart.py` writes the LaunchAgent for "Start at login". The entry
+point `__main__.py` moves pre 1.1 data once, then starts `app.main`.
 
 ## The HushType window
 
