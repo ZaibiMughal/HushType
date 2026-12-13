@@ -7,6 +7,10 @@
 "no wait", and learns the words you correct.** Hold a key, speak, let go:
 clean text appears at your cursor. Everything runs on your Mac.
 
+[Project page](https://zaibimughal.github.io/HushType/) ·
+[Latest release](https://github.com/ZaibiMughal/HushType/releases/latest) ·
+[Changelog](CHANGELOG.md)
+
 > Apple Silicon (M1 or newer) and macOS 14 Sonoma or newer only. You build
 > it from source with one script; there is no download yet.
 
