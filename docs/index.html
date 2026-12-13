@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HushType: Mac dictation that gets your names right</title>
+<meta name="description" content="Mac dictation that spells the names on your screen, understands &quot;no wait&quot; and learns the words you correct. Whisper runs on your Mac. Open source, MIT.">
+<meta property="og:title" content="HushType">
+<meta property="og:description" content="Mac dictation that spells the names on your screen, understands &quot;no wait&quot; and learns the words you correct.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://zaibimughal.github.io/HushType/settings.png">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<link rel="icon" type="image/png" href="icon.png">
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --text: #1d1d1f; --muted: #6e6e73;
+    --line: #e4e3df; --accent: #3d5afe; --accent-soft: #eef1ff;
+    --code-bg: #1d1d1f; --code-text: #f2f2f4;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e; --panel: #242426; --text: #f2f2f4; --muted: #a1a1a8;
+      --line: #343437; --accent: #7c8cff; --accent-soft: #2a2f4d;
+      --code-bg: #111113; --code-text: #f2f2f4;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; color: var(--text); }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; }
+  nav a { margin-left: 22px; color: var(--muted); font-size: 15px; }
+  .hero { padding: 48px 0 24px; text-align: center; }
+  h1 { font-size: clamp(32px, 6vw, 52px); line-height: 1.1; letter-spacing: -0.02em; margin: 0 auto 18px; max-width: 820px; }
+  .lede { font-size: 19px; color: var(--muted); max-width: 640px; margin: 0 auto 28px; }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; font-weight: 600; font-size: 16px; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.secondary { border: 1px solid var(--line); color: var(--text); background: var(--panel); }
+  .btn:hover { text-decoration: none; opacity: .92; }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  .shot { margin: 40px auto 0; max-width: 860px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: var(--panel); }
+  .shot img { display: block; width: 100%; height: auto; }
+  section { padding: 56px 0 8px; }
+  h2 { font-size: 28px; letter-spacing: -0.01em; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+  .card .say { display: block; margin-top: 10px; font-size: 14.5px; color: var(--text); background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
+  pre { background: var(--code-bg); color: var(--code-text); border-radius: var(--radius); padding: 18px 20px; overflow-x: auto; font: 14.5px/1.6 ui-monospace, "SF Mono", Menlo, monospace; margin: 0 0 16px; }
+  ol.steps { padding-left: 22px; margin: 0; }
+  ol.steps li { margin-bottom: 8px; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .grid > *, .two > * { min-width: 0; }
+  code { overflow-wrap: anywhere; }
+  ul.plain { margin: 0; padding-left: 20px; }
+  ul.plain li { margin-bottom: 8px; }
+  footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 28px 0 40px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  @media (max-width: 720px) {
+    nav a:not(:last-child) { display: none; }
+    .two { grid-template-columns: minmax(0, 1fr); }
+    .hero { padding-top: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="icon.png" alt="">HushType</a>
+    <nav>
+      <a href="#solves">What it fixes</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/ZaibiMughal/HushType">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>Dictation for the Mac that gets your names right</h1>
+      <p class="lede">Hold a key, speak, let go. HushType spells the names on your screen, understands "no wait", and learns the words you correct. Speech is transcribed on your Mac by Whisper; nothing you say is uploaded.</p>
+      <div class="cta">
+        <a class="btn primary" href="#install">Install from source</a>
+        <a class="btn secondary" href="https://github.com/ZaibiMughal/HushType">View on GitHub</a>
+      </div>
+      <p class="fine">Free and open source (MIT). Apple Silicon and macOS 14 or newer.</p>
+      <div class="shot"><img src="demo.gif" width="960" height="540" alt="Holding Right Option, speaking, and the text appearing where you type"></div>
+    </div>
+
+    <section id="solves">
+      <h2>The fixes you stop making</h2>
+      <p class="sub">Speech to text is easy now. Getting text you do not have to fix is not.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Names spelled from your screen</h3>
+          <p>The names in front of you (the window title, the text near your cursor, the page in your browser) become hints for Whisper, and near misses snap to the exact spelling. On device, with no language model.</p>
+          <span class="say">"super base" becomes Supabase</span>
+        </div>
+        <div class="card">
+          <h3>"No wait" just works</h3>
+          <p>Correct yourself mid sentence and only the corrected version is typed. The local model's answer is discarded if it adds a single word you did not say.</p>
+          <span class="say">"Tuesday, no wait, Wednesday" becomes Wednesday</span>
+        </div>
+        <div class="card">
+          <h3>Learns the words you fix</h3>
+          <p>Fix a name right after it is pasted and HushType remembers it. Or add a word by voice and spell it.</p>
+          <span class="say">"Add Vercel to the dictionary, spelled V&nbsp;E&nbsp;R&nbsp;C&nbsp;E&nbsp;L"</span>
+        </div>
+        <div class="card">
+          <h3>Edit text by voice</h3>
+          <p>Select text and say what to do with it. The result is pasted over your selection; press ⌘Z to undo.</p>
+          <span class="say">"Make this shorter"</span>
+        </div>
+        <div class="card">
+          <h3>Say it once, paste it again</h3>
+          <p>Save a dictation by voice, then find it later by what it means, not the exact words.</p>
+          <span class="say">"Paste saved the pricing reply"</span>
+        </div>
+        <div class="card">
+          <h3>Never lands in the wrong place</h3>
+          <p>Switch windows while it transcribes and the text waits on your clipboard instead. Start the next recording while the last one is still being transcribed.</p>
+          <span class="say">About 100 languages, hands free mode, "and send"</span>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Everything in one window</h2>
+      <p class="sub">Your stats, history, dictionary, a writing style per kind of app, and every setting.</p>
+      <div class="shot" style="margin-top:0"><img src="settings.png" width="1000" height="722" alt="The HushType window showing the Settings page"></div>
+    </section>
+
+    <section id="install">
+      <h2>Install</h2>
+      <p class="sub">About 5 minutes from clone to first dictation, most of it downloading.</p>
+      <div class="two">
+        <div>
+          <pre><code>git clone https://github.com/ZaibiMughal/HushType.git
+cd HushType
+./scripts/setup.sh</code></pre>
+          <ol class="steps">
+            <li>The script checks your Mac and builds <strong>HushType.app</strong> on it, so macOS shows no download warning.</li>
+            <li>Open HushType from Applications. A short guide walks you through the three permissions: Microphone, Input Monitoring and Accessibility.</li>
+            <li>Hold <strong>Right Option</strong>, speak, and let go.</li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>Before you start</h3>
+          <ul class="plain">
+            <li>An Apple Silicon Mac (M1 or newer) on macOS 14 or newer.</li>
+            <li>git and Python 3.11 or newer (<code>brew install python@3.13</code>).</li>
+            <li>About 2.8 GB of disk: the Whisper model and Python libraries.</li>
+            <li>Optional: <a href="https://ollama.com">Ollama</a> for "no wait" corrections, editing by voice and formatting. Dictation works fully without it.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Private by design</h2>
+      <div class="grid">
+        <div class="card"><h3>On your Mac</h3><p>Whisper runs on the Mac's GPU with Apple's MLX. Audio is never uploaded. No account, no cloud, no telemetry.</p></div>
+        <div class="card"><h3>Reads only what it needs</h3><p>Screen text used for spelling stays in memory for one dictation and is never saved or logged. You can turn it off.</p></div>
+        <div class="card"><h3>Code you can read</h3><p>A small Python codebase with tests on every change. <a href="https://github.com/ZaibiMughal/HushType/blob/main/docs/ARCHITECTURE.md">Read the architecture</a>.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>HushType is open source under the MIT licence.</span>
+    <span><a href="https://github.com/ZaibiMughal/HushType">GitHub</a> · <a href="https://github.com/ZaibiMughal/HushType/releases">Releases</a> · <a href="https://github.com/ZaibiMughal/HushType/issues">Report a problem</a></span>
+  </footer>
+</div>
+</body>
+</html>

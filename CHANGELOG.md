@@ -6,6 +6,11 @@ All notable changes to HushType are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A project page at https://zaibimughal.github.io/HushType/ (GitHub Pages,
+  served from `docs/`).
+
 ## [1.1.0] - 2026-12-14
 
 ### Added
