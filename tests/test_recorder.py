@@ -104,3 +104,10 @@ def test_mic_error_in_a_fresh_helper_is_reported(recorders):
     r = recorders("AlwaysFails")
     with pytest.raises(RuntimeError, match="no input device"):
         r.start()
+
+
+def test_requests_without_a_helper_return_none(recorders):
+    r = recorders("OkStream")
+    r.close()  # as after a restart that failed
+    assert r._request("start", 0.1) is None
+    assert r._reply(0.1) is None

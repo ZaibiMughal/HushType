@@ -54,7 +54,7 @@ class PermissionBoard:
             NSBackingStoreBuffered,
             False,
         )
-        self._panel.setTitle_("HushType — Permissions")
+        self._panel.setTitle_("HushType Permissions")
         self._panel.setLevel_(NSFloatingWindowLevel)
         self._panel.setReleasedWhenClosed_(False)
         # stay visible while the user is over in System Settings granting things

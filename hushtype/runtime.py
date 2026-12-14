@@ -46,11 +46,17 @@ def _notify_now(message: str) -> None:
     try:
         rumps.notification("HushType", "", message)  # uses the app's own icon
     except Exception:
+        # the message is passed as an argument, never written into the script
         subprocess.Popen(
             [
                 "osascript",
                 "-e",
-                f'display notification "{message}" with title "HushType"',
+                "on run argv",
+                "-e",
+                'display notification (item 1 of argv) with title "HushType"',
+                "-e",
+                "end run",
+                message,
             ]
         )
 

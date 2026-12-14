@@ -38,7 +38,7 @@ from WebKit import (
 
 from hushtype import autostart, guards, permissions, stats
 from hushtype import hotkey as hotkeys
-from hushtype.transcriber import MENU_LANGUAGES, language_name
+from hushtype.transcriber import MENU_LANGUAGES, is_supported, language_name
 
 UI = Path(__file__).resolve().parent / "resources" / "ui" / "index.html"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
@@ -59,6 +59,16 @@ _SETTING_KEYS = (
     "polish",
     "learn_from_edits",
 )
+
+
+def _valid_setting(key: str, value: object) -> bool:
+    """The page may only send values the app understands: a known hotkey, a
+    language Whisper knows, and true or false for every switch."""
+    if key == "hotkey":
+        return isinstance(value, str) and value in hotkeys.LABELS
+    if key == "language":
+        return isinstance(value, str) and is_supported(value)
+    return isinstance(value, bool)
 
 
 def _recent(history_path: Path) -> list[dict]:
@@ -246,7 +256,11 @@ class MainWindow:
             self._send({"type": "navigate", "page": self._page})
         elif action == "refresh":
             pass
-        elif action == "set" and msg.get("key") in (*_SETTING_KEYS, "autostart"):
+        elif (
+            action == "set"
+            and msg.get("key") in (*_SETTING_KEYS, "autostart")
+            and _valid_setting(msg["key"], msg.get("value"))
+        ):
             app.set_option(msg["key"], msg.get("value"))
         elif action == "style" and isinstance(msg.get("styles"), dict):
             app.set_option("styles", {str(k): str(v) for k, v in msg["styles"].items()})

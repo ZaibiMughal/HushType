@@ -376,10 +376,10 @@ class PipelineMixin:
                 text, prompt, self.cfg["format_model"], self.cfg["format_timeout_sec"]
             )
             set_clipboard(formatted)
-            notify(f"Formatted for {target} — copied. Paste where you need it.")
+            notify(f"Formatted for {target} and copied. Paste where you need it.")
         except FormatError:
             set_clipboard(text)
-            notify("Ollama unavailable — raw text copied instead.")
+            notify("Ollama is not running, so the text was copied as you said it.")
             formatted = text
         history.append(f"[{target}] {formatted}", duration, HISTORY_PATH)
 

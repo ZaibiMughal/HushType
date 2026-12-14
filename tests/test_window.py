@@ -93,3 +93,21 @@ def test_page_cannot_set_unknown_options_or_open_any_link():
     assert w.app.calls == [] and w.pushed == 0
     w.handle({"action": "open_url", "url": "https://ollama.com"})
     assert w.app.calls == [("open_url", "https://ollama.com")]
+
+
+def test_page_settings_must_be_values_the_app_understands():
+    w = bridge()
+    w.handle({"action": "set", "key": "hotkey", "value": "caps_lock"})
+    w.handle({"action": "set", "key": "hotkey", "value": ["alt_r"]})
+    w.handle({"action": "set", "key": "language", "value": "klingon"})
+    w.handle({"action": "set", "key": "polish", "value": "yes"})
+    w.handle({"action": "set", "key": "autostart", "value": 1})
+    assert w.app.calls == [] and w.pushed == 0
+    w.handle({"action": "set", "key": "hotkey", "value": "cmd_r"})
+    w.handle({"action": "set", "key": "language", "value": "ur"})
+    w.handle({"action": "set", "key": "autostart", "value": False})
+    assert w.app.calls == [
+        ("set_option", "hotkey", "cmd_r"),
+        ("set_option", "language", "ur"),
+        ("set_option", "autostart", False),
+    ]

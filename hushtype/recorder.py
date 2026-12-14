@@ -111,6 +111,8 @@ class Recorder:
         self._spawn()
 
     def _reply(self, timeout: float):
+        if self._conn is None:
+            return None
         try:
             return self._conn.recv() if self._conn.poll(timeout) else None
         except (EOFError, OSError):
@@ -118,6 +120,8 @@ class Recorder:
 
     def _request(self, cmd: str, timeout: float):
         """Reply to cmd, or None if the helper is hung or dead."""
+        if self._conn is None:  # a restart failed; the next start retries it
+            return None
         try:
             self._conn.send(cmd)
         except (OSError, ValueError):

@@ -27,6 +27,12 @@ All notable changes to HushType are listed here. The format follows
   the clipboard is put back after pasting, not only text. It is also not put
   back over something you copied while the paste was happening, and pasted
   dictations are marked so clipboard history apps skip them.
+- The backup notification path (used when macOS notifications are not
+  available, for example when run from the terminal) no longer builds an
+  AppleScript from the message text, so a quote in a saved recording's title
+  can neither break it nor run a script.
+- Settings sent by the HushType window are checked: only known hotkeys,
+  languages Whisper knows, and on or off for switches are accepted.
 - Whisper sometimes typed its own hint list instead of what you said
   ("Glossary, Vercel, Vercel, Vercel..."), losing the start of the dictation
   and adding seconds of delay. The hints are now written as a plain sentence,
