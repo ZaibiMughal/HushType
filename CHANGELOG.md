@@ -21,6 +21,12 @@ All notable changes to HushType are listed here. The format follows
 - Python 3.12 or newer is required. numpy 2.5 needs it, so installs with
   3.11 already failed; setup now says so clearly.
 
+### Security
+
+- CI pins its GitHub Actions to exact commits, does not keep the checkout
+  token on disk, runs Ruff's security rules on all code and checks the shell
+  scripts with shellcheck.
+
 ### Fixed
 
 - Dictating no longer wipes an image or file you had copied: everything on
