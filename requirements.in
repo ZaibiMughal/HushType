@@ -3,6 +3,7 @@
 # pinned and hashed; see CONTRIBUTING.md.
 mlx-whisper==0.4.3
 mlx==0.32.0
+huggingface-hub==2.7.0
 numpy==2.5.5
 sounddevice==0.5.5
 rumps==0.4.0

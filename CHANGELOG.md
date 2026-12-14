@@ -39,6 +39,10 @@ All notable changes to HushType are listed here. The format follows
   can neither break it nor run a script.
 - Settings sent by the HushType window are checked: only known hotkeys,
   languages Whisper knows, and on or off for switches are accepted.
+- The Whisper models are downloaded at the exact version HushType was tested
+  with, so a change to a model upstream never reaches you unreviewed. Once a
+  model is downloaded, HushType no longer checks Hugging Face for updates
+  each time it starts.
 - Whisper sometimes typed its own hint list instead of what you said
   ("Glossary, Vercel, Vercel, Vercel..."), losing the start of the dictation
   and adding seconds of delay. The hints are now written as a plain sentence,
