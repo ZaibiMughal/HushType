@@ -23,6 +23,10 @@ All notable changes to HushType are listed here. The format follows
 
 ### Fixed
 
+- Dictating no longer wipes an image or file you had copied: everything on
+  the clipboard is put back after pasting, not only text. It is also not put
+  back over something you copied while the paste was happening, and pasted
+  dictations are marked so clipboard history apps skip them.
 - Whisper sometimes typed its own hint list instead of what you said
   ("Glossary, Vercel, Vercel, Vercel..."), losing the start of the dictation
   and adding seconds of delay. The hints are now written as a plain sentence,
