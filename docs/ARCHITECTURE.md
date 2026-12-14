@@ -51,7 +51,10 @@ This is the part that is easy to get wrong.
 2. **Transcription** (`transcriber.py`): `mlx-whisper`, single pass
    decoding. The `initial_prompt` holds distinctive words read from the
    screen (`context.py`) followed by the user's dictionary, which goes last
-   because Whisper keeps only the last ~220 prompt tokens. Models:
+   because Whisper keeps only the last ~220 prompt tokens. The prompt is
+   written as one plain spoken sentence: a labelled list was sometimes echoed
+   back instead of the speech, and if an echo or a one word loop still comes
+   out, the audio is transcribed again without the prompt. Models:
    large-v3-turbo (accurate), whisper-small (fast mode, and translate,
    because turbo cannot translate).
 3. **Fixes:** spoken self-corrections ("no wait") are applied by the local

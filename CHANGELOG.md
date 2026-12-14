@@ -11,6 +11,14 @@ All notable changes to HushType are listed here. The format follows
 - A project page at https://zaibimughal.github.io/HushType/ (GitHub Pages,
   served from `docs/`).
 
+### Fixed
+
+- Whisper sometimes typed its own hint list instead of what you said
+  ("Glossary, Vercel, Vercel, Vercel..."), losing the start of the dictation
+  and adding seconds of delay. The hints are now written as a plain sentence,
+  which stopped the echo in testing, and if an echo or a word loop still
+  appears, the recording is transcribed again without the hints.
+
 ## [1.1.0] - 2026-12-14
 
 ### Added

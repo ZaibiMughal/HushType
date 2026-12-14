@@ -98,10 +98,12 @@ class PipelineMixin:
             started = time.monotonic()
             screen = getattr(self, "_screen", None) or context.Screen()
             text = self.transcriber.transcribe(guards.boost(audio), hints=screen.terms)
+            retried = getattr(self.transcriber, "retried", False)
             log(
                 f"transcribed {len(text)} chars in "
                 f"{time.monotonic() - started:.1f}s "
-                f"({len(screen.terms)} screen hints)"
+                f"({len(screen.terms)} screen hints"
+                f"{', prompt echoed so ran again without it' if retried else ''})"
             )
             if not text or guards.is_hallucination(text, audio):
                 log(

@@ -33,22 +33,36 @@ def dictionary_terms(dictionary_path: str) -> list[str]:
     return [t.strip() for t in path.read_text().splitlines() if t.strip()]
 
 
+# Whisper treats its prompt as the transcript so far. A labelled list
+# ("Glossary: a, b.") was echoed back on about 1 in 15 real dictations, often
+# as a loop ("Glossary, Vercel, Vercel, ...") that replaced the speech, so the
+# prompt reads like ordinary speech instead.
+_PROMPT_START = "Hello. I use "
+_PROMPT_END = ". Okay, let's go."
+_PROMPT_MAX_CHARS = 800
+# the same word four or more times in a row: Whisper is stuck in a loop
+_LOOP = re.compile(r"\b(\w+)(?:\W+\1\b){3}", re.IGNORECASE)
+
+
 def build_initial_prompt(
     dictionary_path: str, hints: tuple[str, ...] = ()
 ) -> str | None:
-    """Whisper prompt: on-screen hints first, then the dictionary. Whisper
-    keeps only the last ~220 prompt tokens, so the dictionary goes last and
-    always survives."""
-    terms = dictionary_terms(dictionary_path)
-    parts = []
-    if hints:
-        parts.append("Context: " + ", ".join(hints) + ".")
-    if terms:
-        parts.append("Glossary: " + ", ".join(terms) + ".")
-    prompt = " ".join(parts)
-    if len(prompt) > 800:  # keep the end, cut at a word boundary
-        prompt = prompt[-800:].split(" ", 1)[-1]
-    return prompt or None
+    """Whisper prompt: one plain sentence naming the on-screen hints, then the
+    dictionary. Whisper keeps only the last ~220 prompt tokens, so the
+    dictionary goes last and the first hints are dropped when it is long."""
+    dictionary = dictionary_terms(dictionary_path)
+    terms = [h for h in hints if h not in dictionary] + dictionary
+    if not terms:
+        return None
+    room = _PROMPT_MAX_CHARS - len(_PROMPT_START) - len(_PROMPT_END)
+    while len(terms) > 1 and len(", ".join(terms)) > room:
+        terms.pop(0)
+    return _PROMPT_START + ", ".join(terms) + _PROMPT_END
+
+
+def is_prompt_echo(text: str) -> bool:
+    """Whisper repeated its prompt, or got stuck repeating one word."""
+    return text.startswith(_PROMPT_START.strip()) or bool(_LOOP.search(text))
 
 
 def rms(audio: np.ndarray) -> float:

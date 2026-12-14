@@ -2,7 +2,7 @@ import mlx_whisper
 import numpy as np
 from mlx_whisper.tokenizer import LANGUAGES as WHISPER_LANGUAGES
 
-from hushtype.guards import build_initial_prompt
+from hushtype.guards import build_initial_prompt, is_prompt_echo
 
 # Shown in the Language menu. Whisper knows about 100 languages (any code in
 # WHISPER_LANGUAGES works); this is a short list of the most spoken ones.
@@ -46,6 +46,7 @@ class Transcriber:
         self._language = None if language == "auto" else language
         self._dictionary_path = dictionary_path
         self._task = None  # None => transcribe; "translate" => Whisper translate
+        self.retried = False  # the last transcribe() ran again without hints
 
     def configure(self, model_repo: str, task: str | None = None) -> None:
         """Switch model/task; next transcribe() reloads (one-time cost per switch)."""
@@ -71,12 +72,22 @@ class Transcriber:
     def transcribe(self, audio: np.ndarray, hints: tuple[str, ...] = ()) -> str:
         """hints: words seen on screen (names, projects) Whisper should
         expect to hear."""
+        prompt = build_initial_prompt(self._dictionary_path, hints)
+        text = self._run(audio, prompt)
+        self.retried = bool(prompt) and is_prompt_echo(text)
+        if self.retried:
+            # Rare, but an echo replaces the speech. Spelling of names is
+            # still fixed afterwards by context.snap.
+            text = self._run(audio, None)
+        return text
+
+    def _run(self, audio: np.ndarray, prompt: str | None) -> str:
         extra = {"task": self._task} if self._task else {}
         result = mlx_whisper.transcribe(
             audio,
             path_or_hf_repo=self._repo,
             language=self._language,
-            initial_prompt=build_initial_prompt(self._dictionary_path, hints),
+            initial_prompt=prompt,
             **_TUNED,
             **extra,
         )
