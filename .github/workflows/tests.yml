@@ -23,6 +23,8 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Lint
         run: ruff check . && ruff format --check .
+      - name: Known vulnerabilities
+        run: pip-audit -r requirements-dev.txt --require-hashes --disable-pip
       - name: Test
         run: pytest -q
       - name: Check shell scripts

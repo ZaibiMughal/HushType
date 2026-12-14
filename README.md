@@ -74,7 +74,7 @@ read in an afternoon.
 
 - **Apple Silicon and macOS 14+ only.** MLX, which runs Whisper on the Mac's
   GPU, needs both.
-- **Install from source.** You need git and Python 3.11+. The app is built
+- **Install from source.** You need git and Python 3.12+. The app is built
   on your Mac and runs the code from the folder you cloned, so keep it.
 - **About 2.8 GB of disk:** 1.6 GB for the speech model, downloaded once
   on first launch, and 1.2 GB of Python dependencies.
@@ -107,7 +107,7 @@ read in an afternoon.
 
 ## Install
 
-You need an Apple Silicon Mac on macOS 14 or newer, git, and Python 3.11 or
+You need an Apple Silicon Mac on macOS 14 or newer, git, and Python 3.12 or
 newer from [python.org](https://www.python.org/downloads/macos/) or Homebrew
 (`brew install python@3.13`).
 

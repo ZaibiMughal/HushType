@@ -11,6 +11,16 @@ All notable changes to HushType are listed here. The format follows
 - A project page at https://zaibimughal.github.io/HushType/ (GitHub Pages,
   served from `docs/`).
 
+### Changed
+
+- Every dependency, including the ones pulled in indirectly, is now pinned
+  to an exact version and hash (`requirements.txt` is generated from
+  `requirements.in`), and CI checks them for known vulnerabilities. This
+  updates certifi, which dropped compromised certificate authorities used to
+  check the model download, and urllib3, filelock and pip.
+- Python 3.12 or newer is required. numpy 2.5 needs it, so installs with
+  3.11 already failed; setup now says so clearly.
+
 ### Fixed
 
 - Whisper sometimes typed its own hint list instead of what you said

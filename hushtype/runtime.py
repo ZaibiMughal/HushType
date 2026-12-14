@@ -9,12 +9,9 @@ import time
 import traceback
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from typing import TypeVar
 
 import rumps
 from PyObjCTools import AppHelper
-
-T = TypeVar("T")
 
 
 def log(message: str) -> None:
@@ -63,7 +60,7 @@ def notify(message: str) -> None:
     AppHelper.callAfter(_notify_now, message)
 
 
-def on_main(fn: Callable[[], T]) -> T | None:
+def on_main[T](fn: Callable[[], T]) -> T | None:
     """Run fn on the main thread and wait for its result (for AppKit UI)."""
     done, box = threading.Event(), {}
 

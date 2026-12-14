@@ -1,0 +1,14 @@
+# Runtime dependencies (macOS on Apple Silicon only): the direct ones, at tested
+# versions. requirements.txt is generated from this file with every package
+# pinned and hashed; see CONTRIBUTING.md.
+mlx-whisper==0.4.3
+mlx==0.32.0
+numpy==2.5.5
+sounddevice==0.5.5
+rumps==0.4.0
+pyobjc-core==13.1
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-WebKit==13.1
+pyobjc-framework-AVFoundation==13.1
+pyobjc-framework-ApplicationServices==13.1

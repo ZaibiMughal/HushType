@@ -19,18 +19,18 @@ MAJOR="${OS%%.*}"
 [ "$MAJOR" -ge 14 ] || fail "macOS 14 Sonoma or newer is needed (this Mac has $OS)."
 echo "macOS $OS on Apple Silicon: ok"
 
-# A framework build of Python 3.11+ (python.org or Homebrew) is required so the
+# A framework build of Python 3.12+ (python.org or Homebrew) is required so the
 # app bundle can embed it and get its own permission identity.
 PY="${PYTHON:-}"
 if [ -z "$PY" ]; then
-  for c in python3.13 python3.12 python3.11 python3; do
+  for c in python3.13 python3.12 python3; do
     if command -v "$c" >/dev/null 2>&1; then PY="$(command -v "$c")"; break; fi
   done
 fi
-[ -n "$PY" ] || fail "Python 3.11 or newer not found. Install it with: brew install python@3.13"
-"$PY" - <<'EOF' || fail "Use Python 3.11+ from python.org or Homebrew (brew install python@3.13), or set PYTHON=/path/to/python3."
+[ -n "$PY" ] || fail "Python 3.12 or newer not found. Install it with: brew install python@3.13"
+"$PY" - <<'EOF' || fail "Use Python 3.12+ from python.org or Homebrew (brew install python@3.13), or set PYTHON=/path/to/python3."
 import sys, sysconfig
-ok_version = sys.version_info >= (3, 11)
+ok_version = sys.version_info >= (3, 12)
 framework = bool(sysconfig.get_config_var("PYTHONFRAMEWORK"))
 print(f"Python {sys.version.split()[0]} ({'framework build' if framework else 'not a framework build'})")
 sys.exit(0 if ok_version and framework else 1)

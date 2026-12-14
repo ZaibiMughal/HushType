@@ -38,11 +38,29 @@ threading rules that keep the app from freezing.
   test. Match the style of the surrounding code.
 - **No new dependencies** without discussing it in an issue first.
 
+## Dependencies
+
+`requirements.in` lists the direct runtime dependencies and
+`requirements-dev.in` the development tools. The `.txt` files are generated
+from them with every package, direct or not, pinned to an exact version and
+a hash, so an install gets exactly the files that were tested. To change a
+dependency, edit the `.in` file and regenerate both locks:
+
+```bash
+for f in requirements requirements-dev; do
+  uvx --python 3.12 --from pip-tools pip-compile --quiet --generate-hashes \
+    --allow-unsafe --strip-extras --no-emit-index-url $f.in -o $f.txt
+done
+```
+
+Dependabot updates the locks the same way. CI checks them with `pip-audit`.
+
 ## Pull requests
 
 1. Fork, create a branch, make your change with tests.
-2. Run `pytest`, `ruff check .` and `ruff format --check .` and make sure
-   they pass (CI runs the same).
+2. Run `pytest`, `ruff check .`, `ruff format --check .` and
+   `pip-audit -r requirements-dev.txt --require-hashes --disable-pip` and make
+   sure they pass (CI runs the same).
 3. If you changed behaviour users can see, update README.md and add a line
    under Unreleased in CHANGELOG.md.
 4. Open the pull request and describe what you changed and how you tested

@@ -1,0 +1,7 @@
+# Development tools, on top of the runtime dependencies. requirements-dev.txt
+# is generated from this file; see CONTRIBUTING.md.
+-c requirements.txt
+-r requirements.in
+pytest==9.2.0
+ruff==0.17.7
+pip-audit
