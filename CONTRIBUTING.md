@@ -14,8 +14,10 @@ pytest -m slow                         # real Whisper inference (downloads a mod
 ./run.sh                               # run from the terminal instead of the app
 ```
 
-The app in /Applications runs the code in your clone, so after a change just
-quit HushType from the menu bar and open it again. Logs are in
+The app in /Applications carries its own signed copy of the code, so after a
+change run `./scripts/make_app.sh` (about a minute), then quit HushType from
+the menu bar and open it again. For quick tries, `./run.sh` runs your clone
+directly, using the terminal's permissions. Logs are in
 `~/Library/Logs/HushType.log`.
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first; it explains the

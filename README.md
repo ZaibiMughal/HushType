@@ -122,8 +122,10 @@ download the Ollama models if Ollama is installed, and builds
 `/Applications/HushType.app` on your Mac (so macOS shows no download
 warning). From clone to first dictation takes about 5 minutes on a typical
 connection, most of it downloading; the optional Ollama models add a few
-more. Keep the cloned folder where it is: the app runs the code inside
-it, so `git pull` and a relaunch is all an update needs.
+more. The app is self contained: it carries its own copy of Python and the
+code, signed so nothing outside it can change what runs with your
+permissions. To update, run `git pull` and `./scripts/setup.sh` again in the
+cloned folder.
 
 **First launch.** Open HushType from Applications. A microphone icon
 appears in the menu bar and a short Getting started guide opens. The first

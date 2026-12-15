@@ -13,6 +13,12 @@ All notable changes to HushType are listed here. The format follows
 
 ### Changed
 
+- The app is now self contained: it carries its own copy of Python and every
+  library, signed with the hardened runtime, and no longer runs code from the
+  cloned folder or from Homebrew. Other programs that can write to those
+  folders can no longer run code with the microphone, Input Monitoring and
+  Accessibility permissions you gave HushType. The app is about 1.3 GB, and
+  updating means running `./scripts/setup.sh` again after `git pull`.
 - Every dependency, including the ones pulled in indirectly, is now pinned
   to an exact version and hash (`requirements.txt` is generated from
   `requirements.in`), and CI checks them for known vulnerabilities. This

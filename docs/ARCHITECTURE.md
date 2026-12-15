@@ -112,9 +112,13 @@ entirely.
 
 `scripts/make_app.sh` copies the real framework Python binary into the
 bundle behind a small C launcher, so macOS attributes Microphone, Input
-Monitoring and Accessibility to HushType rather than to Python. The
-bundle points `PYTHONPATH` at the repo's `.venv` and runs the repo's code, so
-edits take effect on relaunch. The launcher rotates the log at 5 MB.
+Monitoring and Accessibility to HushType rather than to Python. The bundle is
+self contained: it holds the Python framework and standard library, the
+libraries from `.venv`, the Homebrew libraries they link to (relinked to load
+from the bundle) and the `hushtype` package, all signed with the hardened
+runtime. The launcher starts Python in isolated mode (`-I -B`), so no code
+from outside the bundle can run with HushType's permissions. Code edits take
+effect after building again. The launcher rotates the log at 5 MB.
 `permissions.py` and `board.py` check permissions and show the permission
 window. `autostart.py` writes the LaunchAgent for "Start at login". The entry
 point `__main__.py` moves pre 1.1 data once, then starts `app.main`.
