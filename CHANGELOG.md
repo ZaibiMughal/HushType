@@ -29,6 +29,10 @@ All notable changes to HushType are listed here. The format follows
 
 ### Security
 
+- The app only loads libraries from inside itself: search paths pointing to
+  Homebrew are removed, Python's library lookup and the audio library no
+  longer search Homebrew, `~/lib` or `/usr/local/lib`, and the build stops if
+  any binary would still load from outside the bundle.
 - CI pins its GitHub Actions to exact commits, does not keep the checkout
   token on disk, runs Ruff's security rules on all code and checks the shell
   scripts with shellcheck.

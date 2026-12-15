@@ -111,6 +111,49 @@ relink() {
 }
 while read -r bin; do relink "$bin"; done < <(mach_o_files)
 
+# Search paths (LC_RPATH) that point outside the bundle are removed, then the
+# build stops if any binary would still load a library from outside it.
+outside() { grep -vE '^(@|/usr/lib/|/System/Library/)'; }
+while read -r bin; do
+  while read -r rp; do
+    install_name_tool -delete_rpath "$rp" "$bin" 2>/dev/null
+  done < <(otool -arch arm64 -l "$bin" | awk '/cmd LC_RPATH/{getline; getline; print $2}' | outside)
+done < <(mach_o_files)
+BAD=""
+while read -r bin; do
+  id="$(otool -arch arm64 -D "$bin" | sed -n 2p)"
+  deps="$(otool -arch arm64 -L "$bin" | tail -n +2 | awk '{print $1}' | grep -vxF -- "$id" | outside || true)"
+  rps="$(otool -arch arm64 -l "$bin" | awk '/cmd LC_RPATH/{getline; getline; print $2}' | outside || true)"
+  if [ -n "$deps$rps" ]; then BAD="$BAD$bin: $deps $rps"$'\n'; fi
+done < <(mach_o_files)
+if [ -n "$BAD" ]; then
+  printf 'These binaries still load from outside the bundle:\n%s' "$BAD" >&2
+  exit 1
+fi
+
+say "Keeping library lookups inside the bundle"
+# Python edits that must apply exactly once, or the build stops.
+patch_py() {
+  "$ROOT/.venv/bin/python" -I - "$@" <<'PY'
+import re, sys
+path, pattern, new = sys.argv[1:]
+text = open(path).read()
+text, count = re.subn(pattern, lambda m: new, text, flags=re.DOTALL)
+if count != 1:
+    sys.exit(f"patch did not apply to {path}")
+open(path, "w").write(text)
+PY
+}
+# ctypes.util.find_library would otherwise search Homebrew, ~/lib and
+# /usr/local/lib, which other programs can write to
+patch_py "$LIB/ctypes/macholib/dyld.py" 'DEFAULT_FRAMEWORK_FALLBACK = \[.*?\]' \
+  'DEFAULT_FRAMEWORK_FALLBACK = ["/System/Library/Frameworks"]'
+patch_py "$LIB/ctypes/macholib/dyld.py" 'DEFAULT_LIBRARY_FALLBACK = \[.*?\]' \
+  'DEFAULT_LIBRARY_FALLBACK = ["/usr/lib"]'
+# sounddevice looks for a PortAudio on the system before its own copy
+patch_py "$LIB/site-packages/sounddevice.py" '\n    for _libname in \(' \
+  $'\n    raise OSError  # HushType: only the bundled PortAudio\n    for _libname in ('
+
 say "Compiling Python files"
 # The bundle is read only once signed, so bytecode is written now, with the
 # paths it will have in its final place.
@@ -150,7 +193,9 @@ int main(void) {
     dir[sizeof(dir) - 1] = 0;
     char py[4600];
     snprintf(py, sizeof(py), "%s/HushType-python", dir);
-    if (chdir(home) != 0) chdir("/");
+    /* the root folder, so a relative library name never resolves to a
+       folder other programs can write to */
+    if (chdir("/") != 0) return 1;
     /* -I: isolated mode, so PYTHON* variables, the user site folder and the
        current folder are never used. -B: the signed bundle is read only. */
     char *args[] = {py, "-I", "-B", "-m", "hushtype", 0};
