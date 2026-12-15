@@ -29,5 +29,5 @@ def enable() -> None:
 
 
 def disable() -> None:
-    subprocess.run(["launchctl", "unload", str(PLIST)], capture_output=True)
+    subprocess.run(["/bin/launchctl", "unload", str(PLIST)], capture_output=True)
     PLIST.unlink(missing_ok=True)

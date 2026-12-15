@@ -209,7 +209,7 @@ class MenuMixin:
 
     def open_settings_file(self) -> None:
         save_config(self.cfg)  # make sure the file exists with every option
-        subprocess.Popen(["open", "-t", str(CONFIG_DIR / "config.json")])
+        subprocess.Popen(["/usr/bin/open", "-t", str(CONFIG_DIR / "config.json")])
 
     # -- the HushType window ------------------------------------------------
     def open_window(self, page: str = "home") -> None:
@@ -244,7 +244,7 @@ class MenuMixin:
         set_clipboard(text)
 
     def open_url(self, url: str) -> None:
-        subprocess.Popen(["open", url])
+        subprocess.Popen(["/usr/bin/open", url])
 
     def set_option(self, key: str, value: object) -> None:
         """Apply one setting from the Settings window, keeping the menu's
@@ -285,7 +285,7 @@ class MenuMixin:
         path = Path(self.cfg["dictionary_path"])
         path.parent.mkdir(parents=True, exist_ok=True)
         path.touch(exist_ok=True)
-        subprocess.Popen(["open", "-t", str(path)])
+        subprocess.Popen(["/usr/bin/open", "-t", str(path)])
 
     def _retry_last(self, _):
         self._actions.put("retry")
@@ -335,9 +335,9 @@ class MenuMixin:
 
     def _open_snippets(self, _):
         SNIPPETS_DIR.mkdir(parents=True, exist_ok=True)
-        subprocess.Popen(["open", str(SNIPPETS_DIR)])
+        subprocess.Popen(["/usr/bin/open", str(SNIPPETS_DIR)])
 
     def _open_history(self, _):
         path = HISTORY_PATH
         path.touch(exist_ok=True)
-        subprocess.Popen(["open", "-t", str(path)])
+        subprocess.Popen(["/usr/bin/open", "-t", str(path)])

@@ -6,8 +6,10 @@
 # the hushtype package. Every binary is signed with the hardened runtime, so
 # the code macOS grants Microphone, Input Monitoring and Accessibility to
 # cannot be changed or extended from outside the bundle (a writable repo,
-# .venv or Homebrew folder is never loaded). The launcher starts Python in
-# isolated mode, so PYTHONPATH and similar variables are ignored too.
+# .venv or Homebrew folder is never loaded). The interpreter, HushType-python
+# (scripts/hushtype_python.c), embeds Python in isolated mode and runs only
+# HushType, so other programs cannot use it to run their own code with these
+# permissions.
 #
 # Code edits take effect after running this script again.
 #
@@ -24,14 +26,13 @@ if [ ! -x "$ROOT/.venv/bin/python" ]; then
   exit 1
 fi
 
-# The interpreter must be a framework build (python.org or Homebrew). Its
-# real binary is Resources/Python.app/.../Python, not the bin/python3.x stub:
-# the stub re-execs Python.app, which would make the process org.python.python.
+# The interpreter must be a framework build (python.org or Homebrew), whose
+# Python library HushType-python embeds.
 PYSTUB="$(readlink -f "$ROOT/.venv/bin/python")"
 FW="$(cd "$(dirname "$PYSTUB")/.." && pwd -P)"
 PYVER="$(basename "$FW")"
-PYREAL="$FW/Resources/Python.app/Contents/MacOS/Python"
-if [ ! -x "$PYREAL" ] || [ ! -f "$FW/Python" ]; then
+PYINC="$("$ROOT/.venv/bin/python" -c 'import sysconfig; print(sysconfig.get_path("include"))')"
+if [ ! -f "$FW/Python" ] || [ ! -f "$PYINC/Python.h" ]; then
   echo "This Python is not a framework build ($PYSTUB)." >&2
   echo "Use Python from python.org or Homebrew, then run ./scripts/setup.sh again." >&2
   exit 1
@@ -56,7 +57,8 @@ cp "$FW/Resources/Info.plist" "$PYHOME/Resources/Info.plist"
 ln -s "$PYVER" "$PYFW/Versions/Current"
 ln -s Versions/Current/Python "$PYFW/Python"
 ln -s Versions/Current/Resources "$PYFW/Resources"
-cp "$PYREAL" "$C/MacOS/HushType-python"
+cc -O2 -Wall -DPYVER="\"$PYVER\"" -I"$PYINC" -o "$C/MacOS/HushType-python" \
+  "$ROOT/scripts/hushtype_python.c" "$FW/Python" -framework Security -framework CoreFoundation
 # The standard library, without its tests, without Homebrew's sitecustomize
 # (it adds Homebrew's site-packages to the path) and without the global
 # site-packages link.
@@ -196,9 +198,8 @@ int main(void) {
     /* the root folder, so a relative library name never resolves to a
        folder other programs can write to */
     if (chdir("/") != 0) return 1;
-    /* -I: isolated mode, so PYTHON* variables, the user site folder and the
-       current folder are never used. -B: the signed bundle is read only. */
-    char *args[] = {py, "-I", "-B", "-m", "hushtype", 0};
+    /* HushType-python takes no arguments: it only runs the app */
+    char *args[] = {py, 0};
     pid_t pid; int status;
     if (posix_spawn(&pid, py, 0, 0, args, environ) != 0) {
         fprintf(stderr, "spawn failed: %s (%d)\n", strerror(errno), errno);

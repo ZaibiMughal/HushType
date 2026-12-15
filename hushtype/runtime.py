@@ -49,7 +49,7 @@ def _notify_now(message: str) -> None:
         # the message is passed as an argument, never written into the script
         subprocess.Popen(
             [
-                "osascript",
+                "/usr/bin/osascript",
                 "-e",
                 "on run argv",
                 "-e",
@@ -84,4 +84,4 @@ def on_main[T](fn: Callable[[], T]) -> T | None:
 
 
 def play(sound: str) -> None:
-    subprocess.Popen(["afplay", sound])
+    subprocess.Popen(["/usr/bin/afplay", sound])

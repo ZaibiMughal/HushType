@@ -29,6 +29,11 @@ All notable changes to HushType are listed here. The format follows
 
 ### Security
 
+- The app's Python interpreter only runs HushType. Before, any program could
+  start it with its own code and use HushType's microphone, Input Monitoring
+  and Accessibility permissions. Its audio helper only starts for HushType
+  itself, it ignores inherited environment variables and uses a fixed list
+  of system folders to find programs.
 - The app only loads libraries from inside itself: search paths pointing to
   Homebrew are removed, Python's library lookup and the audio library no
   longer search Homebrew, `~/lib` or `/usr/local/lib`, and the build stops if

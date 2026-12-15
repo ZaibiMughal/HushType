@@ -27,3 +27,16 @@ def test_pinned_model_downloads_at_its_commit(monkeypatch):
 def test_other_models_are_left_to_mlx_whisper(monkeypatch):
     monkeypatch.setattr(transcriber, "snapshot_download", None)  # must not be called
     assert transcriber.model_path("someone/other-model") == "someone/other-model"
+
+
+def test_progress_bars_start_no_resource_tracker():
+    # HushType.app's interpreter refuses to run multiprocessing's tracker
+    from multiprocessing import resource_tracker
+
+    from tqdm.auto import tqdm
+
+    import hushtype.transcriber  # noqa: F401  (sets tqdm's lock)
+
+    for _ in tqdm(range(2), disable=False):
+        pass
+    assert resource_tracker._resource_tracker._pid is None

@@ -32,3 +32,5 @@ jobs:
         run: pytest -q
       - name: Check shell scripts
         run: shellcheck -S warning scripts/setup.sh scripts/make_app.sh run.sh
+      - name: Compile the app's interpreter
+        run: cc -Wall -Werror -fsyntax-only -DPYVER='"3.13"' -I"$(python -c 'import sysconfig; print(sysconfig.get_path("include"))')" scripts/hushtype_python.c

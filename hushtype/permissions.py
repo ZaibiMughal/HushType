@@ -58,4 +58,4 @@ def request_microphone() -> None:
 
 
 def open_settings(which: str) -> None:
-    subprocess.Popen(["open", _SETTINGS[which]])
+    subprocess.Popen(["/usr/bin/open", _SETTINGS[which]])

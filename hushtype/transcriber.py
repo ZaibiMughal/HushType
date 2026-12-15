@@ -1,9 +1,17 @@
+import threading
+
 import mlx_whisper
 import numpy as np
+import tqdm
 from huggingface_hub import snapshot_download
 from mlx_whisper.tokenizer import LANGUAGES as WHISPER_LANGUAGES
 
 from hushtype.guards import build_initial_prompt, is_prompt_echo
+
+# The download progress bars (tqdm) would otherwise make a multiprocessing
+# lock, which starts a resource tracker process. HushType.app's interpreter
+# refuses to run it (scripts/hushtype_python.c), and a thread lock is enough.
+tqdm.tqdm.set_lock(threading.RLock())
 
 # Shown in the Language menu. Whisper knows about 100 languages (any code in
 # WHISPER_LANGUAGES works); this is a short list of the most spoken ones.

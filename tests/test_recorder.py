@@ -79,7 +79,7 @@ def test_crashed_helper_is_respawned(recorders):
     r.start()
     r.stop()
     r._proc.kill()
-    r._proc.join()
+    r._proc.wait()
     r.start()
     assert r.stop().shape == (320,)
 
@@ -111,3 +111,22 @@ def test_requests_without_a_helper_return_none(recorders):
     r.close()  # as after a restart that failed
     assert r._request("start", 0.1) is None
     assert r._reply(0.1) is None
+
+
+def test_messages_are_plain_bytes_not_pickles():
+    import pickle
+    from multiprocessing import Pipe
+
+    import numpy as np
+
+    from hushtype.recorder import _decode, _send
+
+    a, b = Pipe()
+    _send(a, "audio", np.array([0.5, -0.25], dtype=np.float32).tobytes())
+    raw = b.recv_bytes()
+    assert raw.startswith(b"audio\0")
+    kind, audio = _decode(raw)
+    assert kind == "audio" and audio.tolist() == [0.5, -0.25]
+    # a pickle is read as text, never loaded
+    kind, text = _decode(pickle.dumps(("ok", None)))
+    assert kind != "ok" and isinstance(text, str)

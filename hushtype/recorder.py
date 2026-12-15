@@ -10,10 +10,20 @@ a fresh one with a clean microphone.
 
 The helper sends the recorded audio back *before* stopping the stream, so a
 deadlock during the stop never loses the dictation.
+
+Inside HushType.app the helper is started as `HushType-python --audio-helper
+<fd>`, a fixed entry point that first checks the socket on fd was made by
+HushType itself (scripts/hushtype_python.c). Run from source, it is
+`python -m hushtype.recorder <fd> <stream factory>`.
 """
 
+import contextlib
 import importlib
-import multiprocessing
+import os
+import socket
+import subprocess
+import sys
+from multiprocessing.connection import Connection
 
 import numpy as np
 
@@ -33,13 +43,49 @@ def _load(path: str):
     return getattr(importlib.import_module(module), name)
 
 
+DEFAULT_STREAM = "sounddevice:InputStream"
+_IN_APP = os.path.basename(sys.executable) == "HushType-python"
+
+
+def helper_main(fd: int, stream_factory: str = DEFAULT_STREAM) -> None:
+    """Entry point of the helper process: serve the app on socket fd."""
+    _serve(Connection(fd), stream_factory)
+
+
+def _helper_command(fd: int, stream_factory: str):
+    """The command that starts a helper, and its environment (None: same)."""
+    if _IN_APP:
+        return [sys.executable, "--audio-helper", str(fd)], None
+    # from source: the helper sees the same modules as this process
+    env = dict(os.environ, PYTHONPATH=os.pathsep.join(p for p in sys.path if p))
+    return [sys.executable, "-m", "hushtype.recorder", str(fd), stream_factory], env
+
+
+# Messages are plain bytes, never pickled objects: a command ("start",
+# "stop"), and replies of a kind, a NUL byte and a payload (UTF-8 text, or
+# raw float32 samples for "audio").
+_MAX_COMMAND = 16
+
+
+def _send(conn, kind: str, payload: bytes = b"") -> None:
+    conn.send_bytes(kind.encode() + b"\0" + payload)
+
+
+def _decode(message: bytes):
+    kind, _, payload = message.partition(b"\0")
+    kind = kind.decode("ascii", "replace")
+    if kind == "audio":
+        return kind, np.frombuffer(payload, dtype=np.float32).copy()
+    return kind, payload.decode("utf-8", "replace")
+
+
 def _serve(conn, stream_factory: str) -> None:
     """Helper process loop: "start" opens the mic, "stop" returns the audio."""
     factory = _load(stream_factory)
     stream, frames = None, []
     while True:
         try:
-            cmd = conn.recv()
+            cmd = conn.recv_bytes(_MAX_COMMAND).decode("ascii", "replace")
         except (EOFError, OSError):
             return  # the app is gone
         if cmd == "start":
@@ -55,18 +101,19 @@ def _serve(conn, stream_factory: str) -> None:
                     ),
                 )
                 stream.start()
-                conn.send(("ok", None))
+                _send(conn, "ok")
             except Exception as e:
                 stream = None
-                conn.send(("error", f"{type(e).__name__}: {e}"))
+                _send(conn, "error", f"{type(e).__name__}: {e}".encode())
         elif cmd == "stop":
-            conn.send(("audio", _concat(list(frames))))  # before anything can hang
+            audio = _concat(list(frames)).tobytes()
+            _send(conn, "audio", audio)  # before anything can hang
             frames = []
             if stream is not None:
                 stream.stop()  # may deadlock in CoreAudio; the app then kills us
                 stream.close()
                 stream = None
-            conn.send(("stopped", None))
+            _send(conn, "stopped")
 
 
 class Recorder:
@@ -75,14 +122,13 @@ class Recorder:
 
     def __init__(
         self,
-        stream_factory: str = "sounddevice:InputStream",
+        stream_factory: str = DEFAULT_STREAM,
         start_timeout: float = START_TIMEOUT_SEC,
         stop_timeout: float = STOP_TIMEOUT_SEC,
     ):
         self._factory = stream_factory
         self._start_timeout = start_timeout
         self._stop_timeout = stop_timeout
-        self._ctx = multiprocessing.get_context("spawn")
         self._proc = None
         self._conn = None
         self._recording = False
@@ -95,16 +141,18 @@ class Recorder:
         return self._proc.pid if self._proc is not None else None
 
     def _spawn(self) -> None:
-        parent, child = self._ctx.Pipe()
-        proc = self._ctx.Process(
-            target=_serve,
-            args=(child, self._factory),
-            name="hushtype-audio",
-            daemon=True,
-        )
-        proc.start()
-        child.close()
-        self._proc, self._conn = proc, parent
+        ours, theirs = socket.socketpair()
+        try:
+            cmd, env = _helper_command(theirs.fileno(), self._factory)
+            proc = subprocess.Popen(
+                cmd, pass_fds=(theirs.fileno(),), env=env, stdin=subprocess.DEVNULL
+            )
+        except BaseException:
+            ours.close()
+            raise
+        finally:
+            theirs.close()
+        self._proc, self._conn = proc, Connection(ours.detach())
 
     def _replace(self) -> None:
         self.close()
@@ -114,7 +162,9 @@ class Recorder:
         if self._conn is None:
             return None
         try:
-            return self._conn.recv() if self._conn.poll(timeout) else None
+            if not self._conn.poll(timeout):
+                return None
+            return _decode(self._conn.recv_bytes())
         except (EOFError, OSError):
             return None
 
@@ -123,7 +173,7 @@ class Recorder:
         if self._conn is None:  # a restart failed; the next start retries it
             return None
         try:
-            self._conn.send(cmd)
+            self._conn.send_bytes(cmd.encode())
         except (OSError, ValueError):
             return None
         return self._reply(timeout)
@@ -132,7 +182,7 @@ class Recorder:
         self.last_start_retried = False
         reply = None
         for _ in range(2):
-            if self._proc is None or not self._proc.is_alive():
+            if self._proc is None or self._proc.poll() is not None:
                 self._replace()
             reply = self._request("start", self._start_timeout)
             if reply and reply[0] == "ok":
@@ -163,7 +213,12 @@ class Recorder:
     def close(self) -> None:
         if self._proc is not None:
             self._proc.kill()  # works even when deadlocked inside CoreAudio
-            self._proc.join(timeout=2)
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                self._proc.wait(timeout=2)
         if self._conn is not None:
             self._conn.close()
         self._proc = self._conn = None
+
+
+if __name__ == "__main__":
+    helper_main(int(sys.argv[1]), sys.argv[2])

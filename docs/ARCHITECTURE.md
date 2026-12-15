@@ -110,15 +110,27 @@ entirely.
 
 ## App bundle and permissions
 
-`scripts/make_app.sh` copies the real framework Python binary into the
-bundle behind a small C launcher, so macOS attributes Microphone, Input
-Monitoring and Accessibility to HushType rather than to Python. The bundle is
-self contained: it holds the Python framework and standard library, the
-libraries from `.venv`, the Homebrew libraries they link to (relinked to load
-from the bundle) and the `hushtype` package, all signed with the hardened
-runtime. The launcher starts Python in isolated mode (`-I -B`), so no code
-from outside the bundle can run with HushType's permissions. Code edits take
-effect after building again. The launcher rotates the log at 5 MB.
+`scripts/make_app.sh` builds its own Python interpreter into the bundle
+behind a small C launcher, so macOS attributes Microphone, Input Monitoring
+and Accessibility to HushType rather than to Python. The bundle is self
+contained: it holds the Python framework and standard library, the libraries
+from `.venv`, the Homebrew libraries they link to (relinked to load from the
+bundle) and the `hushtype` package, all signed with the hardened runtime. The
+interpreter, `HushType-python`, is built from `scripts/hushtype_python.c`: it
+embeds Python in isolated mode, starts from a fixed environment (a system only
+`PATH`), and runs only the app, or the audio helper (`--audio-helper <fd>`)
+when the socket it is given was created by HushType itself (checked by audit
+token, which a process that turns itself into HushType cannot fake). Any other
+command is refused, so other programs cannot use it to run their code with
+HushType's permissions. For the same reason nothing in the app may start
+multiprocessing processes (tqdm gets a thread lock in `transcriber.py`), and
+system programs are run by absolute path. Code edits take effect after
+building again.
+
+The bundle belongs to your user account. To stop programs running as you from
+changing it, you can make it owned by the system after each build:
+`sudo chown -R root:wheel /Applications/HushType.app`. The next build then
+needs `sudo rm -rf /Applications/HushType.app` first. The launcher rotates the log at 5 MB.
 `permissions.py` and `board.py` check permissions and show the permission
 window. `autostart.py` writes the LaunchAgent for "Start at login". The entry
 point `__main__.py` moves pre 1.1 data once, then starts `app.main`.
