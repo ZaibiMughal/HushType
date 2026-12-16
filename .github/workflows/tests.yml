@@ -8,10 +8,18 @@ on:
 permissions:
   contents: read
 
+# a newer push to the same pull request replaces the run still going
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    # Apple Silicon runner: the app needs macOS frameworks and MLX
-    runs-on: macos-15
+    # Apple Silicon runner: the app needs macOS frameworks and MLX. macos-26
+    # is GitHub's current macOS image with the most runners; macos-15 jobs
+    # often failed waiting for a runner, before any step ran.
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       # actions are pinned to exact commits; Dependabot keeps them current
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
