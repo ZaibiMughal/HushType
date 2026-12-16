@@ -28,6 +28,7 @@ DEFAULTS = {
     "format_model": "qwen2.5:3b",  # platform formatting: faithful, off-path
     "polish_timeout_sec": 6,
     "show_overlay": True,
+    "recent_days": 7,  # how many days of dictations Home lists (1, 7, 14 or 30)
     # read names from the screen so Whisper spells them right (stays local)
     "context_awareness": True,
     # "Tuesday, no wait, Wednesday" -> "Wednesday" (uses Ollama when present)

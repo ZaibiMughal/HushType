@@ -8,6 +8,9 @@ All notable changes to HushType are listed here. The format follows
 
 ### Added
 
+- Home can list your dictations from the last 24 hours, 7, 14 or 30 days,
+  grouped by day. Pick the span next to the list or in Settings. HushType
+  now keeps 30 days of history (it used to keep the last 500 dictations).
 - A new logo: the Hexspire hexagon with a voice waveform. It is the app
   icon, and appears in the HushType window, on the project page and in the
   README. The menu bar keeps the microphone, which reads better at its
