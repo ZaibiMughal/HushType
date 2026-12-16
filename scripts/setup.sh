@@ -83,9 +83,10 @@ say "Building HushType.app"
 say "Done"
 cat <<'EOF'
 Open HushType from Applications. On first launch it downloads the Whisper
-model (about 1.6 GB, one time) and asks for three permissions:
+model (about 1.5 GB, one time) and asks for three permissions:
   Microphone, Input Monitoring, Accessibility
 Then hold Right Option, speak, and release.
 
-Keep this folder where it is: the app runs the code in it.
+The app is self contained. To update later, run git pull and
+./scripts/setup.sh again in this folder.
 EOF

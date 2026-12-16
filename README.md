@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="96" alt="HushType logo"></p>
+
 # HushType
 
 [![tests](https://github.com/ZaibiMughal/HushType/actions/workflows/tests.yml/badge.svg)](https://github.com/ZaibiMughal/HushType/actions/workflows/tests.yml)
@@ -7,14 +9,96 @@
 "no wait", and learns the words you correct.** Hold a key, speak, let go:
 clean text appears at your cursor. Everything runs on your Mac.
 
-[Project page](https://zaibimughal.github.io/HushType/) ·
-[Latest release](https://github.com/ZaibiMughal/HushType/releases/latest) ·
-[Changelog](CHANGELOG.md)
+It is for people who write all day on a Mac (code, chat, email, tickets) and
+want dictation that is free, private and gets their names right.
 
 > Apple Silicon (M1 or newer) and macOS 14 Sonoma or newer only. You build
 > it from source with one script; there is no download yet.
 
 ![HushType demo: hold Right Option, speak, and the text appears where you type](docs/demo.gif)
+
+**Install** (details in [Install](#install)):
+
+```bash
+git clone https://github.com/ZaibiMughal/HushType.git
+cd HushType
+./scripts/setup.sh
+```
+
+[Project page](https://zaibimughal.github.io/HushType/) ·
+[Latest release](https://github.com/ZaibiMughal/HushType/releases/latest) ·
+[Changelog](CHANGELOG.md)
+
+## What it's like to use
+
+Hold **Right Option**, speak, and let go: your words appear where the
+cursor is. Everything else is just words you add to what you say. Here is
+each feature in a real moment.
+
+**Names on your screen.** You are replying in a Slack thread about
+Supabase. You say "the super base migration is done", and HushType types
+"the Supabase migration is done", because it read the name from the window
+in front of you. Nothing to say or set up; it happens on every dictation.
+
+**Correcting yourself.** You are setting up a meeting and change your mind
+mid sentence: "Let's meet Tuesday, no wait, Wednesday at 3". Only "Let's
+meet Wednesday at 3" is typed. "Sorry, I mean", "actually make that" and
+"scratch that" work too. (Needs Ollama.)
+
+**Teaching it a word.** Your client's product is called Vercel and Whisper
+keeps writing "Versal". Say once, on its own: "Add Vercel to the
+dictionary, spelled V E R C E L". Nothing is typed; the word is saved and
+spelled right from then on. Spelling first works as well: "When I say
+versal, it is V E R C E L, not V E R S A L. Please add it to the
+dictionary."
+
+**Fixing a word after the fact.** A name came out wrong in the dictation
+you just sent. Click the menu bar icon, choose **Fix a word in the last
+dictation…**, type the word as it appeared, then what you meant. HushType
+fixes it in every dictation from now on and puts the corrected text on your
+clipboard. If you simply retype the name in place right after it is pasted,
+it learns that too.
+
+**Sending a message.** You are in a chat and want it gone in one go. End
+with "and send": "Running five minutes late, start without me, and send".
+The text is pasted, then Enter is pressed. "And submit" and "and press
+enter" work too.
+
+**Writing an email or a WhatsApp message.** You talk through what you want
+to say, loosely, then end with "format it for Gmail" (or WhatsApp, Notion,
+Linear, LinkedIn). HushType rewrites it for that place, with a greeting and
+sign off for email, and copies it to your clipboard so you can check it
+and press ⌘V. (Needs Ollama.)
+
+**Editing text you already have.** You wrote a long paragraph and it needs
+to be shorter. Select it, hold the key and say "make this shorter". The
+selection is rewritten in place; ⌘Z undoes it. "Translate this to Urdu",
+"fix the grammar" and "turn this into a bullet list" work the same way.
+(Needs Ollama.)
+
+**Saving something for later.** You are reading something and want to
+talk about it later, but you are in the middle of other work. Hold the
+key, say what you think, and end with "save this" (or "save as pricing
+reply" to name it yourself). Nothing is typed; it is kept with a short
+title. Next day, say "paste saved" and describe it in your own words, such
+as "paste saved the reply about pricing", and it is pasted. If a few saved
+items are close, you pick from the top three.
+
+**A note to self.** An idea comes up while you are coding. Start with
+"note to self" and say it. It is kept in your history (open it from the
+menu) and never pasted into the window you are in.
+
+**Long dictation, hands free.** You want to think out loud for a few
+minutes without holding a key. Double tap Right Option, talk as long as
+you like, then tap it once more to finish. Press Esc at any time to throw
+the recording away.
+
+**Speaking another language, writing English.** You think faster in Urdu
+but the message has to be in English. Turn on **Translate to English** in
+the menu, speak Urdu, and English is pasted. (The first time, a smaller
+0.5 GB model is downloaded for this.)
+
+The reference tables in [Use](#use) list every command and menu item.
 
 ## The problems it solves
 
@@ -74,10 +158,11 @@ read in an afternoon.
 
 - **Apple Silicon and macOS 14+ only.** MLX, which runs Whisper on the Mac's
   GPU, needs both.
-- **Install from source.** You need git and Python 3.12+. The app is built
-  on your Mac and runs the code from the folder you cloned, so keep it.
-- **About 2.8 GB of disk:** 1.6 GB for the speech model, downloaded once
-  on first launch, and 1.2 GB of Python dependencies.
+- **Install from source.** You need git and Python 3.12+. The setup script
+  builds a self contained app on your Mac; to update, run `git pull` and
+  `./scripts/setup.sh` again in the cloned folder.
+- **About 4.5 GB free disk:** the app, its setup folder and the speech model
+  (see [Disk space](#disk-space)).
 - **The smart rewrites need Ollama.** Self corrections, Command Mode, AI
   polish and formatting use small local models (Qwen 2.5). Without Ollama
   dictation works fully and those features step aside. Small models can be
@@ -129,7 +214,7 @@ cloned folder.
 
 **First launch.** Open HushType from Applications. A microphone icon
 appears in the menu bar and a short Getting started guide opens. The first
-launch downloads the Whisper model (about 1.6 GB) and asks for three
+launch downloads the Whisper model (about 1.5 GB) and asks for three
 permissions in System Settings, Privacy & Security:
 
 1. **Microphone**, to hear you.
@@ -140,11 +225,17 @@ permissions in System Settings, Privacy & Security:
 Use **Permissions…** in the menu any time to see which are missing. When the
 menu bar icon stops showing the busy state, hold Right Option and speak.
 
-| Disk | |
-|---|---|
-| Python dependencies (`.venv`) | About 1.2 GB |
-| Whisper model | About 1.6 GB |
-| Optional Ollama models | About 3.2 GB |
+### Disk space
+
+Measured on an M series Mac with HushType 1.2. You need about 4.5 GB free.
+
+| What | Where | Size | Why | Can you remove it? |
+|---|---|---|---|---|
+| The app | `/Applications/HushType.app` | 1.3 GB | It carries its own Python and every library (MLX, numpy and the rest), signed with the hardened runtime, so no other program can change the code that runs with your microphone, Input Monitoring and Accessibility permissions. | Only to uninstall. |
+| The setup folder | `.venv` in the cloned folder | 1.4 GB | The Python environment `setup.sh` builds the app from. It is reused when you update. | Yes, the app does not use it. `setup.sh` creates it again on your next update, which downloads the libraries again. |
+| The speech model | `~/.cache/huggingface/hub/models--mlx-community--whisper-large-v3-turbo` | 1.5 GB | Whisper large v3 turbo for Apple's MLX, downloaded once on first launch. After that everything runs offline. | No, HushType needs it. If deleted, it is downloaded again on the next launch. |
+| The small speech model | `~/.cache/huggingface/hub/models--mlx-community--whisper-small-mlx` | 0.5 GB | Used by Fast mode and Translate to English, downloaded the first time you turn one of them on. | Yes, if you use neither mode. |
+| Ollama models (optional) | Ollama's folder, `~/.ollama/models` | 3.2 GB in total: `qwen2.5:1.5b` 1.0 GB, `qwen2.5:3b` 1.9 GB, `nomic-embed-text` 0.3 GB | "No wait" corrections, Command Mode, AI polish, formatting and search by meaning. | Yes. Dictation works fully without them. |
 
 ## Use
 
@@ -246,7 +337,7 @@ pull the models yourself:
 
 ```bash
 ollama pull qwen2.5:1.5b      # polish, note tags, saved recording titles (fast)
-ollama pull qwen2.5:3b        # platform formatting (higher fidelity)
+ollama pull qwen2.5:3b        # formatting, "no wait" corrections, Command Mode
 ollama pull nomic-embed-text  # search saved recordings by meaning
 ```
 
@@ -337,7 +428,8 @@ rm -f ~/Library/LaunchAgents/com.hushtype.app.plist
 rm -rf ~/.cache/huggingface/hub/models--mlx-community--whisper-*
 ```
 
-Then remove HushType from System Settings, Privacy & Security.
+Then remove HushType from System Settings, Privacy & Security, and delete
+the folder you cloned (it holds the 1.4 GB setup folder).
 
 ## Contributing
 
@@ -355,3 +447,14 @@ Built on [Whisper](https://github.com/openai/whisper) by OpenAI,
 ## License
 
 [MIT](LICENSE)
+
+## About the author
+
+Built by Zohaib Umar, Lead Full Stack and AI Engineer and former CTO.
+[GitHub](https://github.com/ZaibiMughal) ·
+[LinkedIn](https://www.linkedin.com/in/zohaib-umar-a242259b) ·
+[Hexspire](https://hexspire.io), my studio for custom AI and app work.
+
+If HushType helps you, star the repo, report problems in
+[Issues](https://github.com/ZaibiMughal/HushType/issues), or get in touch
+through Hexspire for custom work.

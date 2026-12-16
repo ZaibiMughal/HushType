@@ -8,6 +8,12 @@ All notable changes to HushType are listed here. The format follows
 
 ### Added
 
+- A new logo: the Hexspire hexagon with a voice waveform. It is the app
+  icon, and appears in the HushType window, on the project page and in the
+  README. The menu bar keeps the microphone, which reads better at its
+  small size.
+- A Disk space section in the README and on the project page: what HushType
+  stores, where, how big it is, why, and what you can remove.
 - A project page at https://zaibimughal.github.io/HushType/ (GitHub Pages,
   served from `docs/`).
 
