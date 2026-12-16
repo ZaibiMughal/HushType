@@ -50,6 +50,8 @@ All notable changes to HushType are listed here. The format follows
 
 ### Fixed
 
+- "Add Hexspire to a dictionary" and "to your dictionary" now add the word,
+  like "to the dictionary" always did, instead of typing the sentence.
 - On a new install, HushType now appears in System Settings, Input
   Monitoring by itself, with the macOS prompt, so there is no need to add it
   with the + button. The request now comes from the app itself rather than

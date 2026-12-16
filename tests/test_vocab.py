@@ -43,6 +43,13 @@ from hushtype import vocab
             "It's V E R C E L, not versal. Can you add this to the dictionary?",
             ("Vercel", "versal"),
         ),
+        # real dictation: "a dictionary", "spelled as"
+        (
+            "Add Hexspire to a dictionary, spelled as H-E-X-S-P-I-R-E.",
+            ("Hexspire", None),
+        ),
+        ("Add Hexspire to your dictionary.", ("Hexspire", None)),
+        ("H-E-X-S-P-I-R-E. Please add it to a dictionary.", ("Hexspire", None)),
     ],
 )
 def test_add_word_commands(text, expected):

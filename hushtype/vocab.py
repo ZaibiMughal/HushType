@@ -14,7 +14,7 @@ from pathlib import Path
 
 _COMMAND = re.compile(
     r"^\W*(?:please\W+)?add?(?P<fused>(?=\w))?(?P<before>.*?)"
-    r"\b(?:to|in|into)\s+(?:the\s+|my\s+)?dictionary\b(?P<after>.*)$",
+    r"\b(?:to|in|into)\s+(?:the\s+|my\s+|a\s+|your\s+)?dictionary\b(?P<after>.*)$",
     re.IGNORECASE | re.DOTALL,
 )
 _SPELL = re.compile(
@@ -28,7 +28,7 @@ _LETTERS = re.compile(r"(?<!['’])\b[A-Za-z](?:[\s,.\-]+[A-Za-z]\b)+")
 _ADD_IT = re.compile(
     r"^(?P<body>.+?)\W*(?:(?:please|can\s+you|could\s+you)\s+)?add\s+"
     r"(?:it|this|that|this\s+word|the\s+word)\s+(?:to|in|into)\s+"
-    r"(?:the\s+|my\s+)?dictionary\W*$",
+    r"(?:the\s+|my\s+|a\s+|your\s+)?dictionary\W*$",
     re.IGNORECASE | re.DOTALL,
 )
 _NOT_BEFORE = re.compile(r"\bnot\W*$", re.IGNORECASE)
