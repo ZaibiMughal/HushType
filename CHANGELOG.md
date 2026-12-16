@@ -50,6 +50,10 @@ All notable changes to HushType are listed here. The format follows
 
 ### Fixed
 
+- On a new install, HushType now appears in System Settings, Input
+  Monitoring by itself, with the macOS prompt, so there is no need to add it
+  with the + button. The request now comes from the app itself rather than
+  from its Python process.
 - Dictating no longer wipes an image or file you had copied: everything on
   the clipboard is put back after pasting, not only text. It is also not put
   back over something you copied while the paste was happening, and pasted

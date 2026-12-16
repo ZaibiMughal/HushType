@@ -173,6 +173,7 @@ cat > "$STAGE/launcher.c" <<'EOF'
 #include <stdio.h>
 #include <fcntl.h>
 #include <errno.h>
+#include <ApplicationServices/ApplicationServices.h>
 #define LOG_LIMIT (5 * 1024 * 1024)
 extern char **environ;
 int main(void) {
@@ -188,6 +189,10 @@ int main(void) {
     int fd = open(logp, O_WRONLY | O_CREAT | O_APPEND, 0600);
     if (fd >= 0) { dup2(fd, 1); dup2(fd, 2); }
     fprintf(stderr, "--- launcher start ---\n");
+    /* Ask for Input Monitoring here, in the app's main executable: macOS
+       only lists an app under Input Monitoring when the request comes from
+       it, not from the Python process it starts. */
+    if (!CGPreflightListenEventAccess()) CGRequestListenEventAccess();
     char self[4096]; uint32_t size = sizeof(self);
     if (_NSGetExecutablePath(self, &size) != 0) return 1;
     char dir[4096];
@@ -213,7 +218,7 @@ int main(void) {
     return 0;
 }
 EOF
-cc -O2 -o "$C/MacOS/HushType" "$STAGE/launcher.c"
+cc -O2 -o "$C/MacOS/HushType" "$STAGE/launcher.c" -framework ApplicationServices
 
 cat > "$C/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
