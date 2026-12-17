@@ -6,6 +6,12 @@ All notable changes to HushType are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Home can list your dictations from the last 24 hours, 7, 14 or 30 days,
+  grouped by day. Pick the span next to the list or in Settings. HushType
+  now keeps 30 days of history (it used to keep the last 500 dictations).
+
 ## [1.2.0] - 2026-12-17
 
 ### Added

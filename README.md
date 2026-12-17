@@ -187,7 +187,8 @@ read in an afternoon.
   presses (never which keys) so it only learns changes you typed. Stats keep
   daily word counts only, never text.
 - Everything HushType stores is in `~/Library/Application Support/HushType/`
-  (settings, history, the last 5 recordings, saved recordings). The log at
+  (settings, the last 30 days of history, the last 5 recordings, saved
+  recordings). The log at
   `~/Library/Logs/HushType.log` records timings and sizes, never your words.
 
 ## Install
@@ -259,7 +260,7 @@ the menu bar icon mirrors it.
 ### Menu
 
 - **Open HushType:** the HushType window. **Home** shows your stats and
-  recent dictations, **Dictionary** your words and corrections, **Style**
+  your dictations by day (last 24 hours, 7, 14 or 30 days), **Dictionary** your words and corrections, **Style**
   how text reads in each kind of app, **Settings** every common option.
 - **Settings…** opens the same window on Settings, and **Getting started**
   shows the first-run guide again.
