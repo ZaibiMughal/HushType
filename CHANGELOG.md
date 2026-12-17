@@ -6,6 +6,8 @@ All notable changes to HushType are listed here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
 ### Added
 
 - A new logo: the Hexspire hexagon with a voice waveform. It is the app
@@ -142,6 +144,7 @@ First public release.
 - Never loses words: if focus moved or pasting failed, the text goes to the
   clipboard and history; the last 5 recordings can be transcribed again.
 
-[Unreleased]: https://github.com/ZaibiMughal/HushType/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/ZaibiMughal/HushType/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ZaibiMughal/HushType/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/ZaibiMughal/HushType/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/ZaibiMughal/HushType/releases/tag/v1.0.0
