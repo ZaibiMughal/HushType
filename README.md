@@ -3,6 +3,11 @@
 # HushType
 
 [![tests](https://github.com/ZaibiMughal/HushType/actions/workflows/tests.yml/badge.svg)](https://github.com/ZaibiMughal/HushType/actions/workflows/tests.yml)
+[![Latest release](https://img.shields.io/github/v/release/ZaibiMughal/HushType)](https://github.com/ZaibiMughal/HushType/releases/latest)
+[![macOS 14+ on Apple Silicon](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-black?logo=apple)](#honest-limits)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](#install)
+[![Speech on device](https://img.shields.io/badge/speech-on%20device-2ea44f)](#privacy)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Dictation for the Mac that spells the names on your screen, understands
@@ -100,38 +105,23 @@ the menu, speak Urdu, and English is pasted. (The first time, a smaller
 
 The reference tables in [Use](#use) list every command and menu item.
 
-## The problems it solves
+## How it works
 
-Speech to text is easy now. Getting text you do not have to fix is not.
+- **Names.** When you start speaking, HushType reads the window title, the
+  text around your cursor and the visible page in a browser, hands the
+  distinctive words to Whisper as hints, then snaps near misses to the exact
+  spelling. This is plain code on your Mac: no language model and no network.
+- **Corrections.** The local model is asked only when you used a correction
+  phrase, and its answer is thrown away if it adds a single word you did not
+  say.
+- **Safe pasting.** If you switch windows while it transcribes, HushType keeps
+  the text on the clipboard and in history instead of guessing where to paste.
+  You can start the next recording while the last one is still being
+  transcribed.
 
-- **Names come out wrong.** Whisper hears "super base" and "hash type". When
-  you start speaking, HushType reads the names in front of you (the window
-  title, the text around your cursor, the visible page in a browser) and
-  hands them to Whisper as hints, then snaps near misses to the exact
-  spelling. It does this on your Mac with plain code, no language model and
-  no network.
-- **People correct themselves mid sentence.** "Let's meet Tuesday, no wait,
-  Wednesday" is pasted as "Let's meet Wednesday". The local model is only
-  asked when you said a correction phrase, and its answer is thrown away if
-  it adds a single word you did not say.
-- **You fix the same word again and again.** Correct a name right after it
-  is pasted and HushType learns it. Or say "when I say versal, it is
-  V E R C E L, add it to the dictionary". Or use "Fix a word in the last
-  dictation". Each fix applies to every dictation after it.
-- **You need to rework text, not just type it.** Select text and say "make
-  this shorter" or "translate this to Urdu" (Command Mode). End a dictation
-  with "format it for Gmail" to get an email.
-- **You say the same things often.** End with "save this"; later say "paste
-  saved the pricing reply" and it is found by meaning and pasted.
-- **A paste into the wrong window loses your words.** If you switch windows
-  while it transcribes, HushType keeps the text on the clipboard and in
-  history instead of guessing. You can start the next recording while the
-  last one is still being transcribed.
-
-It also does the basics: about 100 languages, hands free mode, "and send"
-to press Enter, filler word removal, a writing style per kind of app
-(formal in email, casual in chats), and a window with your stats, history,
-dictionary and settings.
+It also does the basics: about 100 languages, filler word removal, a writing
+style per kind of app (formal in email, casual in chats), and a window with
+your stats, history, dictionary and settings.
 
 ![The HushType window, Settings page](docs/settings.png)
 
@@ -159,15 +149,13 @@ read in an afternoon.
 - **Apple Silicon and macOS 14+ only.** MLX, which runs Whisper on the Mac's
   GPU, needs both.
 - **Install from source.** You need git and Python 3.12+. The setup script
-  builds a self contained app on your Mac; to update, run `git pull` and
-  `./scripts/setup.sh` again in the cloned folder.
+  builds a self contained app on your Mac (see [Install](#install)).
 - **About 4.5 GB free disk:** the app, its setup folder and the speech model
   (see [Disk space](#disk-space)).
 - **The smart rewrites need Ollama.** Self corrections, Command Mode, AI
   polish and formatting use small local models (Qwen 2.5). Without Ollama
-  dictation works fully and those features step aside. Small models can be
-  steered by text inside a selection, so read Command Mode results before
-  sending text someone else wrote.
+  dictation works fully and those features step aside. Read Command Mode
+  results before sending text someone else wrote (see [Command Mode](#command-mode)).
 - **Voice commands are English** by default. You can add phrases in your
   language in the settings file (see [Languages](#languages)).
 
@@ -194,13 +182,8 @@ read in an afternoon.
 
 You need an Apple Silicon Mac on macOS 14 or newer, git, and Python 3.12 or
 newer from [python.org](https://www.python.org/downloads/macos/) or Homebrew
-(`brew install python@3.13`).
-
-```bash
-git clone https://github.com/ZaibiMughal/HushType.git
-cd HushType
-./scripts/setup.sh
-```
+(`brew install python@3.13`). Then run the three commands at the
+[top of this page](#hushtype).
 
 The script checks your Mac, installs dependencies into `.venv`, offers to
 download the Ollama models if Ollama is installed, and builds
