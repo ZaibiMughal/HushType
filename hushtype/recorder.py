@@ -23,6 +23,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 from multiprocessing.connection import Connection
 
 import numpy as np
@@ -30,12 +31,27 @@ import numpy as np
 SAMPLE_RATE = 16000
 START_TIMEOUT_SEC = 3.0  # includes a freshly spawned helper's startup
 STOP_TIMEOUT_SEC = 2.0  # a healthy stop takes milliseconds
+LEVEL_TIMEOUT_SEC = 0.05  # the bubble just keeps its last level if late
+_LEVEL_WINDOW = SAMPLE_RATE // 10  # the last 0.1 s of audio
+_FLOOR_DB, _CEIL_DB = -50.0, -15.0  # room noise .. loud speech
 
 
 def _concat(frames: list[np.ndarray]) -> np.ndarray:
     if not frames:
         return np.zeros(0, dtype=np.float32)
     return np.concatenate(frames)[:, 0].astype(np.float32)
+
+
+def loudness(samples: np.ndarray) -> float:
+    """How loud audio is, from 0 (silence) to 1 (loud speech), on a decibel
+    scale so quiet talking still moves the bubble's bars."""
+    if samples.size == 0:
+        return 0.0
+    rms = float(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
+    if rms <= 0.0:
+        return 0.0
+    db = 20.0 * np.log10(rms)
+    return float(min(1.0, max(0.0, (db - _FLOOR_DB) / (_CEIL_DB - _FLOOR_DB))))
 
 
 def _load(path: str):
@@ -62,7 +78,7 @@ def _helper_command(fd: int, stream_factory: str):
 
 
 # Messages are plain bytes, never pickled objects: a command ("start",
-# "stop"), and replies of a kind, a NUL byte and a payload (UTF-8 text, or
+# "stop", "level"), and replies of a kind, a NUL byte and a payload (UTF-8 text, or
 # raw float32 samples for "audio").
 _MAX_COMMAND = 16
 
@@ -114,6 +130,11 @@ def _serve(conn, stream_factory: str) -> None:
                 stream.close()
                 stream = None
             _send(conn, "stopped")
+        elif cmd == "level":
+            # The callback thread appends to frames; reading the last few
+            # entries of a list while it grows is safe in CPython.
+            recent = _concat(frames[-8:])[-_LEVEL_WINDOW:]
+            _send(conn, "level", f"{loudness(recent):.3f}".encode())
 
 
 class Recorder:
@@ -132,6 +153,9 @@ class Recorder:
         self._proc = None
         self._conn = None
         self._recording = False
+        # level() runs on the bubble's thread, start/stop on the app's
+        # worker: one request on the socket at a time.
+        self._lock = threading.Lock()
         self.last_stop_hung = False
         self.last_start_retried = False
         self._spawn()  # warm up now so the first recording starts instantly
@@ -158,17 +182,21 @@ class Recorder:
         self.close()
         self._spawn()
 
-    def _reply(self, timeout: float):
+    def _reply(self, timeout: float, skip_levels: bool = True):
         if self._conn is None:
             return None
         try:
-            if not self._conn.poll(timeout):
-                return None
-            return _decode(self._conn.recv_bytes())
+            while True:
+                if not self._conn.poll(timeout):
+                    return None
+                reply = _decode(self._conn.recv_bytes())
+                # a level answer that came back too late is out of date
+                if not (skip_levels and reply[0] == "level"):
+                    return reply
         except (EOFError, OSError):
             return None
 
-    def _request(self, cmd: str, timeout: float):
+    def _request(self, cmd: str, timeout: float, skip_levels: bool = True):
         """Reply to cmd, or None if the helper is hung or dead."""
         if self._conn is None:  # a restart failed; the next start retries it
             return None
@@ -176,9 +204,31 @@ class Recorder:
             self._conn.send_bytes(cmd.encode())
         except (OSError, ValueError):
             return None
-        return self._reply(timeout)
+        return self._reply(timeout, skip_levels)
+
+    def level(self) -> float:
+        """Loudness of the last moment of the recording, 0 to 1. Never
+        waits: 0 when not recording or while start/stop holds the socket."""
+        if not self._recording or not self._lock.acquire(blocking=False):
+            return 0.0
+        try:
+            if not self._recording:
+                return 0.0
+            reply = self._request("level", LEVEL_TIMEOUT_SEC, skip_levels=False)
+            if reply and reply[0] == "level":
+                try:
+                    return float(reply[1])
+                except ValueError:
+                    return 0.0
+            return 0.0
+        finally:
+            self._lock.release()
 
     def start(self) -> None:
+        with self._lock:
+            self._start()
+
+    def _start(self) -> None:
         self.last_start_retried = False
         reply = None
         for _ in range(2):
@@ -198,6 +248,10 @@ class Recorder:
         raise RuntimeError("the audio system is not responding; try again")
 
     def stop(self) -> np.ndarray:
+        with self._lock:
+            return self._stop()
+
+    def _stop(self) -> np.ndarray:
         self.last_stop_hung = False
         if not self._recording:
             return _concat([])

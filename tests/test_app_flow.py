@@ -76,7 +76,8 @@ class Run:
         a.cleanup_item, a.polish_item = Item(True), Item(False)
         a.transcriber = FakeTranscriber()
         a._target_focus, a._target_app, a._busy = None, "TextEdit", True
-        a._overlay_show = lambda text: None
+        a._overlay_show = lambda text, busy=False: None
+        a._overlay_recording = lambda: None
         a._overlay_hide = lambda: None
         a._overlay_notice = self.notices.append
         a._set_icon = lambda path: None
@@ -245,6 +246,9 @@ class FakeRecorder:
 
     def stop(self):
         return SPEECH
+
+    def level(self):
+        return 0.0
 
 
 def test_can_record_again_while_the_last_recording_is_transcribing(run, monkeypatch):
