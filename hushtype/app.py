@@ -15,6 +15,7 @@ import contextlib
 import queue
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 
@@ -40,6 +41,7 @@ ICON_WARN = str(RES / "mic_warn.png")
 SOUND_START = "/System/Library/Sounds/Pop.aiff"
 SOUND_STOP = "/System/Library/Sounds/Bottle.aiff"
 NOTICE_SEC = 4
+LEVEL_EVERY_SEC = 0.05  # how often the recording bubble's bars update
 ACTION_HANG_SEC = 10  # stack dump if one hotkey action takes longer than this
 
 
@@ -96,7 +98,7 @@ class HushTypeApp(MenuMixin, PipelineMixin, rumps.App):
             lambda: setattr(self, "icon", path) or setattr(self, "template", template)
         )
 
-    def _overlay_show(self, text: str) -> None:
+    def _overlay_show(self, text: str, busy: bool = False) -> None:
         self._overlay_gen += 1
         if not self.cfg["show_overlay"]:
             return
@@ -104,14 +106,41 @@ class HushTypeApp(MenuMixin, PipelineMixin, rumps.App):
         def go():
             if self.overlay is None:
                 self.overlay = Overlay()
-            self.overlay.show(text)
+            self.overlay.show(text, busy=busy)
 
         AppHelper.callAfter(go)
+
+    def _overlay_recording(self) -> None:
+        """The recording bubble, with bars fed by the live microphone level."""
+        self._overlay_gen += 1
+        if not self.cfg["show_overlay"]:
+            return
+
+        def go():
+            if self.overlay is None:
+                self.overlay = Overlay()
+            self.overlay.show_recording()
+
+        AppHelper.callAfter(go)
+        self._level_gen = getattr(self, "_level_gen", 0) + 1
+        threading.Thread(
+            target=self._level_loop, args=(self._level_gen,), daemon=True
+        ).start()
+
+    def _level_loop(self, gen: int) -> None:
+        """Feeds the bubble's bars while this recording lasts. The recorder
+        never waits here, so start and stop are not slowed down."""
+        while self._recording and self._level_gen == gen:
+            level = self.recorder.level()
+            overlay = self.overlay
+            if overlay is not None:
+                AppHelper.callAfter(overlay.set_level, level)
+            time.sleep(LEVEL_EVERY_SEC)
 
     def _status(self, text: str) -> None:
         """Progress text, unless a newer recording is using the overlay."""
         if not getattr(self, "_recording", False):
-            self._overlay_show(text)
+            self._overlay_show(text, busy=True)
 
     def _overlay_hide(self) -> None:
         self._overlay_gen += 1
@@ -222,7 +251,7 @@ class HushTypeApp(MenuMixin, PipelineMixin, rumps.App):
             watch.stop()  # a new dictation: learn from what was seen so far
         self._next_target = Target(bool(self.cfg["context_awareness"]))
         self._set_icon(ICON_REC)
-        self._overlay_show("●  Recording · Esc to cancel")
+        self._overlay_recording()
         if self.cfg["sound_cues"]:
             play(SOUND_START)
 
@@ -241,7 +270,7 @@ class HushTypeApp(MenuMixin, PipelineMixin, rumps.App):
         )
         if not process:
             if self._busy:
-                self._overlay_show("Transcribing…")
+                self._overlay_show("Transcribing…", busy=True)
                 self._set_icon(ICON_BUSY)
             else:
                 self._overlay_hide()
@@ -257,7 +286,7 @@ class HushTypeApp(MenuMixin, PipelineMixin, rumps.App):
 
     def _begin_processing(self, audio, target: Target):
         self._set_icon(ICON_BUSY)
-        self._overlay_show("Transcribing…")
+        self._overlay_show("Transcribing…", busy=True)
         self._busy = True
         self._jobs.put((audio, target))
 
@@ -272,7 +301,7 @@ class HushTypeApp(MenuMixin, PipelineMixin, rumps.App):
                 self._set_icon(ICON_REC)
             else:
                 self._set_icon(ICON_BUSY)
-                self._overlay_show("Transcribing…")
+                self._overlay_show("Transcribing…", busy=True)
             self._process(audio)
 
     def _retry_recording(self):

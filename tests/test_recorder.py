@@ -130,3 +130,55 @@ def test_messages_are_plain_bytes_not_pickles():
     # a pickle is read as text, never loaded
     kind, text = _decode(pickle.dumps(("ok", None)))
     assert kind != "ok" and isinstance(text, str)
+
+
+# -- live level for the recording bubble ------------------------------------
+
+
+def test_loudness_is_zero_for_silence_and_empty_audio():
+    import numpy as np
+
+    from hushtype.recorder import loudness
+
+    assert loudness(np.zeros(0, dtype=np.float32)) == 0.0
+    assert loudness(np.zeros(1600, dtype=np.float32)) == 0.0
+
+
+def test_loudness_grows_with_volume_and_stays_between_0_and_1():
+    import numpy as np
+
+    from hushtype.recorder import loudness
+
+    levels = [
+        loudness(np.full(1600, a, dtype=np.float32))
+        for a in (0.001, 0.005, 0.02, 0.1, 0.9)
+    ]
+    assert levels == sorted(levels)
+    assert all(0.0 <= v <= 1.0 for v in levels)
+    assert levels[0] < 0.1  # room noise barely moves the bars
+    assert levels[-1] == 1.0  # shouting is capped
+
+
+def test_level_is_zero_when_not_recording(recorders):
+    r = recorders("OkStream")
+    assert r.level() == 0.0
+
+
+def test_level_reports_the_microphone_while_recording(recorders):
+    r = recorders("OkStream")
+    r.start()
+    assert 0.9 < r.level() <= 1.0  # the fake mic delivers 0.1 and 0.2
+    r.stop()
+    assert r.level() == 0.0
+
+
+def test_level_checks_do_not_disturb_the_recording(recorders):
+    r = recorders("OkStream")
+    r.start()
+    for _ in range(25):
+        r.level()
+    audio = r.stop()
+    assert audio.shape == (320,)
+    assert r.last_stop_hung is False
+    r.start()  # and the next recording is clean too
+    assert r.stop().shape == (320,)

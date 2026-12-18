@@ -381,7 +381,7 @@ Useful keys:
 | `app_categories` | mail, chat, work and code apps | Which apps (name, bundle id or window title) count as `email`, `personal`, `work` or `code` |
 | `learn_from_edits` | `true` | Learn names you fix right after a dictation is pasted |
 | `polish_model`, `format_model`, `classify_model`, `embed_model` | Qwen 2.5 1.5b / 3b, nomic-embed-text | Ollama models |
-| `show_overlay`, `sound_cues` | `true` | The on screen pill and start/stop sounds |
+| `show_overlay`, `sound_cues` | `true` | The status bubble (live microphone level while recording) and start/stop sounds |
 | `context_awareness` | `true` | Read names from the screen to spell them right |
 | `self_corrections` | `true` | Apply "no wait", "I mean" corrections (Ollama) |
 | `command_mode` | `true` | Edit selected text by voice (Ollama) |
