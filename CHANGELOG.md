@@ -12,6 +12,14 @@ All notable changes to HushType are listed here. The format follows
   grouped by day. Pick the span next to the list or in Settings. HushType
   now keeps 30 days of history (it used to keep the last 500 dictations).
 
+### Changed
+
+- A clearer status bubble. While you record it shows a pulsing red dot,
+  "Recording", and bars that follow your real microphone level, so a wrong
+  or muted microphone is visible at once. While HushType works it shows a
+  spinner with the current step (Transcribing, Fixing, Polishing). With
+  Reduce Motion on, the dot does not pulse and the bars do not glide.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
