@@ -152,7 +152,12 @@ def load_config() -> dict:
     if path.exists():
         # a corrupt config falls back to defaults
         with contextlib.suppress(json.JSONDecodeError, OSError):
-            cfg.update(json.loads(path.read_text()))
+            saved = json.loads(path.read_text())
+            if isinstance(saved, dict):
+                # saved before 1.2.1, when history kept 30 days: keep that, so
+                # an update never deletes dictations without asking
+                saved.setdefault("recent_days", 30)
+                cfg.update(saved)
     cfg["dictionary_path"] = str(Path(cfg["dictionary_path"]).expanduser())
     return cfg
 
