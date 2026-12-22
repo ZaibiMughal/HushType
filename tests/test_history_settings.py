@@ -137,3 +137,58 @@ def test_writes_replace_the_file_in_one_step(tmp_path, monkeypatch):
         history.clear(h)
     assert _texts(h) == ["kept"]  # the old file is untouched
     assert not list(tmp_path.glob(".history.*"))
+
+
+@pytest.fixture
+def upgraded(tmp_path, monkeypatch):
+    """Settings saved before the span setting, with a 60 day old dictation."""
+    h = tmp_path / "history.jsonl"
+    _write(h, [60, 10, 0.5])
+    monkeypatch.setattr(menu, "HISTORY_PATH", h)
+    monkeypatch.setattr(menu, "save_config", lambda cfg: None)
+    a = App()
+    a.cfg["recent_days"] = None  # what load_config gives an upgraded file
+    a.history, a.asked = h, []
+    return a
+
+
+def test_upgrade_keeps_old_dictations_until_a_span_is_confirmed(
+    upgraded, monkeypatch, tmp_path
+):
+    history.append("new", 1.0, upgraded.history, history.keep_days(upgraded.cfg))
+    assert _texts(upgraded.history) == ["60d", "10d", "0.5d", "new"]
+    state = window.build_state(upgraded.cfg, upgraded.history, tmp_path / "s.json")
+    assert state["recent_days"] == 30  # Home lists 30 days meanwhile
+    assert [r["text"] for r in state["recent"]] == ["new", "0.5d", "10d"]
+
+    _answer(monkeypatch, upgraded, False)
+    upgraded.set_option("recent_days", 7)
+    assert upgraded.cfg["recent_days"] is None  # cancelled: still the old rule
+    assert "60d" in _texts(upgraded.history)
+
+    upgraded.asked.clear()
+    _answer(monkeypatch, upgraded, True)
+    upgraded.set_option("recent_days", 30)
+    assert upgraded.asked == ["Delete 1 older dictation?"]
+    assert _texts(upgraded.history) == ["10d", "0.5d", "new"]
+    history.append("next", 1.0, upgraded.history, history.keep_days(upgraded.cfg))
+    assert upgraded.cfg["recent_days"] == 30  # from now on the age rule applies
+
+
+def test_deletes_exactly_the_dictations_it_asked_about(app, monkeypatch):
+    # the dialog can stay open a while: any clock read after the count is
+    # 5 days later, so only a cutoff fixed at the count keeps "3d"
+    calls = []
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            calls.append(1)
+            return NOW + (timedelta(days=5) if len(calls) > 1 else timedelta())
+
+    monkeypatch.setattr(menu, "datetime", Clock)
+    monkeypatch.setattr(history, "datetime", Clock)
+    _answer(monkeypatch, app, True)
+    app.set_option("recent_days", 7)
+    assert app.asked == ["Delete 2 older dictations?"]
+    assert _texts(app.history) == ["3d", "0.5d"]

@@ -6,6 +6,7 @@ overlay methods. Settings changed here are saved to the config file at once.
 """
 
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import rumps
@@ -283,7 +284,8 @@ class MenuMixin:
     def _set_history_days(self, days: int) -> None:
         """History is kept only as long as Home lists it, so a shorter span
         deletes older dictations, after asking."""
-        older = history.count_older(HISTORY_PATH, days)
+        now = datetime.now(UTC)  # one cutoff, so it deletes the N it asked about
+        older = history.count_older(HISTORY_PATH, days, now)
         if older and not chooser.confirm(
             f"Delete {older} older dictation{'s' if older != 1 else ''}?",
             f"HushType will keep only the last {_span(days)}. "
@@ -293,7 +295,7 @@ class MenuMixin:
             return  # the span stays as it was
         self.cfg["recent_days"] = days
         save_config(self.cfg)
-        history.prune(HISTORY_PATH, days)
+        history.prune(HISTORY_PATH, days, now)
 
     def clear_history(self) -> None:
         """Delete every dictation, after asking. Dictionary, settings, stats

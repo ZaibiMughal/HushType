@@ -8,6 +8,9 @@ from pathlib import Path
 
 DAY_CHOICES = (1, 7, 14, 30)  # how long history is kept, which Home also lists
 DEFAULT_DAYS = 7
+# settings saved before the span setting: keep the old rule (no age limit,
+# only MAX_ENTRIES) until the person picks a span; Home lists this many days
+LEGACY_LIST_DAYS = 30
 MAX_ENTRIES = 5000  # keeps the file small even on very busy days
 
 # one writer at a time: a dictation saved while Settings prunes or clears
@@ -17,17 +20,27 @@ _LOCK = threading.Lock()
 _TAG = re.compile(r"^\[[A-Za-z]+\] ")
 
 
-def keep_days(cfg: dict) -> int:
-    """Days of history to keep (and list on Home); a bad value in the
-    settings file falls back to the default."""
+def keep_days(cfg: dict) -> int | None:
+    """Days of history to keep, or None for settings saved before the span
+    setting (no age limit). Any other bad value falls back to the default."""
     days = cfg.get("recent_days")
+    if days is None and "recent_days" in cfg:
+        return None
     return days if type(days) is int and days in DAY_CHOICES else DEFAULT_DAYS
 
 
+def list_days(cfg: dict) -> int:
+    """Days of dictations Home lists."""
+    return keep_days(cfg) or LEGACY_LIST_DAYS
+
+
 def append(
-    text: str, duration_sec: float, history_path: Path, days: int = DEFAULT_DAYS
+    text: str,
+    duration_sec: float,
+    history_path: Path,
+    days: int | None = DEFAULT_DAYS,
 ) -> None:
-    """Add a dictation and drop lines older than days."""
+    """Add a dictation and drop lines older than days (None: no age limit)."""
     history_path = Path(history_path)
     entry = {
         "ts": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -37,8 +50,9 @@ def append(
     with _LOCK:
         lines = _read(history_path)
         lines.append(json.dumps(entry, ensure_ascii=False))
-        cutoff = datetime.now(UTC) - timedelta(days=days)
-        lines = [line for line in lines if _newer_than(line, cutoff)]
+        if days is not None:
+            cutoff = datetime.now(UTC) - timedelta(days=days)
+            lines = [line for line in lines if _newer_than(line, cutoff)]
         _write(history_path, lines[-MAX_ENTRIES:])
 
 

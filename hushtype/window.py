@@ -124,8 +124,8 @@ def build_state(cfg: dict, history_path: Path, stats_path: Path) -> dict:
         "styles": cfg["styles"],
         "app_categories": cfg["app_categories"],
         "stats": stats.summary(stats_path),
-        "recent": _recent(history_path, history.keep_days(cfg)),
-        "recent_days": history.keep_days(cfg),
+        "recent": _recent(history_path, history.list_days(cfg)),
+        "recent_days": history.list_days(cfg),
     }
 
 

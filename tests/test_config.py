@@ -117,12 +117,15 @@ def test_new_install_keeps_7_days_of_history(tmp_path, monkeypatch):
     assert config.load_config()["recent_days"] == 7
 
 
-def test_update_keeps_the_30_days_it_kept_before(tmp_path, monkeypatch):
-    # a settings file from before the span setting: history then kept 30
-    # days, so an update must not shrink it without asking
+def test_update_keeps_history_with_no_age_limit(tmp_path, monkeypatch):
+    # a settings file from before the span setting: history then had no age
+    # limit, so an update must not start deleting by age without asking
     monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
     (tmp_path / "config.json").write_text(json.dumps({"hotkey": "cmd_r"}))
-    assert config.load_config()["recent_days"] == 30
+    cfg = config.load_config()
+    assert cfg["recent_days"] is None
+    config.save_config(cfg)  # and it stays that way after saving
+    assert config.load_config()["recent_days"] is None
     (tmp_path / "config.json").write_text(json.dumps({"recent_days": 1}))
     assert config.load_config()["recent_days"] == 1
 

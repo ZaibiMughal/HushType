@@ -177,8 +177,10 @@ read in an afternoon.
   daily word counts only, never text.
 - Your dictations are kept only as long as Home lists them: the last 24
   hours, 7, 14 or 30 days (7 by default, in **Settings**, "Dictations on
-  Home"). Older ones are deleted. **Clear history** in Settings deletes all
-  of them at once.
+  Home"). Older ones are deleted, and a shorter span asks before it deletes
+  anything. If you updated from 1.2.0 or earlier, HushType keeps your last
+  500 dictations as before until you pick a span. **Clear history** in
+  Settings deletes all of them at once.
 - Everything HushType stores is in `~/Library/Application Support/HushType/`
   (settings, your dictation history, the last 5 recordings, saved
   recordings). The log at

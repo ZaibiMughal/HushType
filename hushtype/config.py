@@ -154,9 +154,10 @@ def load_config() -> dict:
         with contextlib.suppress(json.JSONDecodeError, OSError):
             saved = json.loads(path.read_text())
             if isinstance(saved, dict):
-                # saved before 1.2.1, when history kept 30 days: keep that, so
+                # saved before the span setting, when history had no age
+                # limit: keep that (None) until the person picks a span, so
                 # an update never deletes dictations without asking
-                saved.setdefault("recent_days", 30)
+                saved.setdefault("recent_days", None)
                 cfg.update(saved)
     cfg["dictionary_path"] = str(Path(cfg["dictionary_path"]).expanduser())
     return cfg
