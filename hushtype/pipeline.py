@@ -72,6 +72,10 @@ class Target:
 
 
 class PipelineMixin:
+    def _save_history(self, text, duration):
+        # kept only as long as Home lists it (Settings, "Dictations on Home")
+        history.append(text, duration, HISTORY_PATH, history.keep_days(self.cfg))
+
     def _process(self, audio):
         with watch("transcribe and paste", PROCESS_HANG_SEC):
             self._process_inner(audio)
@@ -187,7 +191,7 @@ class PipelineMixin:
             moved = focus.changed(self._target_focus, focus.snapshot())
             if text:
                 # save before pasting: a failed or misplaced paste never loses it
-                history.append(text, duration, HISTORY_PATH)
+                self._save_history(text, duration)
                 saved = True
                 # stats are nice to have, never worth a failed paste
                 with contextlib.suppress(OSError):
@@ -208,7 +212,7 @@ class PipelineMixin:
             log(f"pipeline failed:\n{traceback.format_exc()}")
             if text:
                 if not saved:
-                    history.append(text, duration, HISTORY_PATH)
+                    self._save_history(text, duration)
                 set_clipboard(text)
                 notice = COPIED_NOTICE
             else:
@@ -257,7 +261,7 @@ class PipelineMixin:
             log(f"command mode failed: {e}")
             return "Command Mode needs Ollama running"
         log(f"edited a {len(selection)}-char selection into {len(edited)} chars")
-        history.append(f"[edit] {edited}", 0.0, HISTORY_PATH)
+        self._save_history(f"[edit] {edited}", 0.0)
         if focus.changed(self._target_focus, focus.snapshot()):
             set_clipboard(edited)
             return COPIED_NOTICE
@@ -278,7 +282,7 @@ class PipelineMixin:
         if name:
             title = name[:1].upper() + name[1:]
         snippets.save(SNIPPETS_DIR, text, audio, title, keywords)
-        history.append(f"[saved] {text}", duration, HISTORY_PATH)
+        self._save_history(f"[saved] {text}", duration)
         log(f"saved a recording ({len(text)} chars)")
         # index it now so the first search later is instant
         threading.Thread(target=self._index_snippets, daemon=True).start()
@@ -363,7 +367,7 @@ class PipelineMixin:
         tags = classify(
             note, self.cfg["classify_model"], self.cfg["classify_timeout_sec"]
         )
-        history.append(f"[NOTE] {note}", duration, HISTORY_PATH)
+        self._save_history(f"[NOTE] {note}", duration)
         notify(f"Note saved · {tags['category']} · {tags['emotion']}")
 
     def _format_to_clipboard(self, text: str, target: str, duration: float):
@@ -381,7 +385,7 @@ class PipelineMixin:
             set_clipboard(text)
             notify("Ollama is not running, so the text was copied as you said it.")
             formatted = text
-        history.append(f"[{target}] {formatted}", duration, HISTORY_PATH)
+        self._save_history(f"[{target}] {formatted}", duration)
 
     def _add_to_dictionary(self, word: str, heard: str | None) -> str:
         """Voice command: add a word, and learn how Whisper misheard it."""

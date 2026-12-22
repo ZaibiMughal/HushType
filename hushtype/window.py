@@ -9,6 +9,7 @@ through one message handler and gets state back as JSON. Main thread only.
 import json
 import threading
 import urllib.request
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -36,18 +37,19 @@ from WebKit import (
     WKWebViewConfiguration,
 )
 
-from hushtype import autostart, guards, permissions, stats
+from hushtype import autostart, guards, history, permissions, stats
 from hushtype import hotkey as hotkeys
 from hushtype.transcriber import MENU_LANGUAGES, is_supported, language_name
 
 UI = Path(__file__).resolve().parent / "resources" / "ui" / "index.html"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
-RECENT = 40
+RECENT_MAX = history.MAX_ENTRIES  # all that is kept, so no day is cut short
 # sites the page may open in the browser
 _OPENABLE_HOSTS = ("ollama.com", "github.com")
 _SETTING_KEYS = (
     "hotkey",
     "language",
+    "recent_days",
     "sound_cues",
     "show_overlay",
     "fast_mode",
@@ -68,18 +70,24 @@ def _valid_setting(key: str, value: object) -> bool:
         return isinstance(value, str) and value in hotkeys.LABELS
     if key == "language":
         return isinstance(value, str) and is_supported(value)
+    if key == "recent_days":
+        return type(value) is int and value in history.DAY_CHOICES
     return isinstance(value, bool)
 
 
-def _recent(history_path: Path) -> list[dict]:
+def _recent(history_path: Path, days: int, now: datetime | None = None) -> list[dict]:
+    """Dictations from the last days, newest first."""
     if not Path(history_path).exists():
         return []
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=days)
     out = []
     for line in reversed(Path(history_path).read_text().splitlines()):
-        try:
-            entry = json.loads(line)
-        except json.JSONDecodeError:
+        ts = history.entry_time(line)
+        if ts is None:
             continue
+        if ts < cutoff:
+            break  # the file is oldest first
+        entry = json.loads(line)
         out.append(
             {
                 "ts": entry.get("ts", ""),
@@ -87,7 +95,7 @@ def _recent(history_path: Path) -> list[dict]:
                 "seconds": entry.get("duration_sec", 0),
             }
         )
-        if len(out) >= RECENT:
+        if len(out) >= RECENT_MAX:
             break
     return out
 
@@ -116,7 +124,8 @@ def build_state(cfg: dict, history_path: Path, stats_path: Path) -> dict:
         "styles": cfg["styles"],
         "app_categories": cfg["app_categories"],
         "stats": stats.summary(stats_path),
-        "recent": _recent(history_path),
+        "recent": _recent(history_path, history.list_days(cfg)),
+        "recent_days": history.list_days(cfg),
     }
 
 
@@ -291,6 +300,8 @@ class MainWindow:
         elif action == "settings_file":
             app.open_settings_file()
             return
+        elif action == "clear_history":
+            app.clear_history()
         elif action == "onboarded":
             app.set_option("onboarded", True)
         else:

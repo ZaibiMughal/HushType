@@ -6,6 +6,18 @@ All notable changes to HushType are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Home can list your dictations from the last 24 hours, 7, 14 or 30 days,
+  grouped by day. Pick the span next to the list or in Settings.
+- History is kept only for that span (7 days for new installs; it used to
+  be the last 500 dictations). After updating nothing is deleted by age:
+  HushType keeps your last 500 dictations as before and Home lists 30 days,
+  until you pick a span in Settings. Picking one, or a shorter one later,
+  says how many older dictations it would delete and asks first.
+- **Clear history** in Settings deletes every dictation after asking. Your
+  dictionary, settings and saved recordings stay.
+
 ### Changed
 
 - A clearer status bubble. While you record it shows a pulsing red dot,

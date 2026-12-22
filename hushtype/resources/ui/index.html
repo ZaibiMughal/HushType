@@ -112,6 +112,11 @@
     border-top: 1px solid var(--line);
   }
   .list li:first-child { border-top: 0; }
+  .list li.day {
+    padding: 8px 20px; font-size: 11.5px; font-weight: 600; color: var(--faint);
+    text-transform: uppercase; letter-spacing: .05em; background: var(--line);
+  }
+  select.compact { font-size: 12px; padding: 2px 6px; text-transform: none; letter-spacing: 0; }
   .when { color: var(--faint); font-size: 12px; width: 86px; flex: none; padding-top: 1px; }
   .what { flex: 1; white-space: pre-wrap; word-break: break-word; }
   .tag {
@@ -274,7 +279,7 @@
     </div>
     <h2 class="row-head"><span>Last 7 days</span><span class="chip" id="s-streak" hidden></span></h2>
     <div class="card"><div class="week" id="week"></div></div>
-    <h2>Recent dictations</h2>
+    <h2 class="row-head"><span>Dictations</span><select id="recent_days2" class="compact" aria-label="How many days to show"></select></h2>
     <div class="card"><ul class="list selectable" id="recent"></ul></div>
   </section>
 
@@ -330,6 +335,8 @@
       <div class="setting"><div><div class="setting-title">Hotkey</div><div class="setting-help">Hold it to dictate, double tap for hands free.</div></div><select id="hotkey"></select></div>
       <div class="setting"><div><div class="setting-title">Language</div><div class="setting-help">Auto detect works for mixed speech; pick one for the best accuracy.</div></div><select id="language"></select></div>
       <div class="setting" data-toggle="autostart"><div><div class="setting-title">Start at login</div></div></div>
+      <div class="setting"><div><div class="setting-title">Dictations on Home</div><div class="setting-help">HushType keeps only these days; older dictations are deleted.</div></div><select id="recent_days"></select></div>
+      <div class="setting"><div><div class="setting-title">Dictation history</div><div class="setting-help">Delete every dictation HushType has kept. Your dictionary and settings stay.</div></div><button class="ghost" id="clear-history">Clear history</button></div>
       <div class="setting" data-toggle="sound_cues"><div><div class="setting-title">Sounds</div><div class="setting-help">A soft sound when recording starts and stops.</div></div></div>
       <div class="setting" data-toggle="show_overlay"><div><div class="setting-title">Status bubble</div><div class="setting-help">Shows Recording and Transcribing at the top of the screen.</div></div></div>
     </div>
@@ -444,13 +451,14 @@
 
   function fmt(n) { return n.toLocaleString(); }
   function saved(min) { return min < 60 ? min + " min" : (min / 60).toFixed(min < 600 ? 1 : 0) + " h"; }
-  function when(ts) {
-    const d = new Date(ts); if (isNaN(d)) return "";
-    const today = new Date(); const y = new Date(); y.setDate(today.getDate() - 1);
-    const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    if (d.toDateString() === today.toDateString()) return time;
+  function dayLabel(ts) {
+    const d = new Date(ts), today = new Date(), y = new Date(); y.setDate(today.getDate() - 1);
+    if (d.toDateString() === today.toDateString()) return "Today";
     if (d.toDateString() === y.toDateString()) return "Yesterday";
-    return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  }
+  function timeOf(ts) {
+    const d = new Date(ts); return isNaN(d) ? "" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   }
 
   function renderHome() {
@@ -476,17 +484,21 @@
     });
     const list = $("recent"); list.replaceChildren();
     if (!state.recent.length) {
-      list.append(el("li", "empty", "Your dictations will show up here."));
+      list.append(el("li", "empty", state.recent_days === 1
+        ? "No dictations in the last 24 hours." : "No dictations in the last " + state.recent_days + " days."));
       return;
     }
+    let shownDay = "";
     state.recent.forEach((r) => {
+      const day = new Date(r.ts).toDateString();
+      if (day !== shownDay) { list.append(el("li", "day", dayLabel(r.ts))); shownDay = day; }
       const li = el("li"), what = el("div", "what");
       const m = r.text.match(/^\[([A-Za-z]+)\] /);
       if (m) { what.append(el("span", "tag", m[1] === "NOTE" ? "note" : m[1])); }
       what.append(document.createTextNode(m ? r.text.slice(m[0].length) : r.text));
       const copy = el("button", "ghost", "Copy");
       copy.addEventListener("click", () => { post({ action: "copy", text: m ? r.text.slice(m[0].length) : r.text }); toast("Copied"); });
-      li.append(el("div", "when", when(r.ts)), what, copy);
+      li.append(el("div", "when", timeOf(r.ts)), what, copy);
       list.append(li);
     });
   }
@@ -564,6 +576,9 @@
     fillSelect($("hotkey2"), hk, state.settings.hotkey);
     fillSelect($("language"), lang, state.settings.language);
     fillSelect($("language2"), lang, state.settings.language);
+    const spans = [[1, "Last 24 hours"], [7, "Last 7 days"], [14, "Last 14 days"], [30, "Last 30 days"]];
+    fillSelect($("recent_days"), spans, state.recent_days);
+    fillSelect($("recent_days2"), spans, state.recent_days);
     $("try-key").textContent = state.hotkey_label;
     document.querySelectorAll("[data-toggle]").forEach((row) => {
       const key = row.dataset.toggle;
@@ -578,8 +593,10 @@
     });
   }
   ["hotkey", "hotkey2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "hotkey", value: e.target.value })));
+  ["recent_days", "recent_days2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "recent_days", value: Number(e.target.value) })));
   ["language", "language2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "language", value: e.target.value })));
   $("open-file").addEventListener("click", () => post({ action: "settings_file" }));
+  $("clear-history").addEventListener("click", () => post({ action: "clear_history" }));
   document.querySelectorAll("[data-url]").forEach((b) => b.addEventListener("click", () => post({ action: "open_url", url: b.dataset.url })));
   $("finish").addEventListener("click", () => { post({ action: "onboarded" }); navigate("home"); });
   $("try").addEventListener("input", () => $("step-try").classList.toggle("done", $("try").value.trim().length > 0));

@@ -6,12 +6,13 @@ overlay methods. Settings changed here are saved to the config file at once.
 """
 
 import subprocess
+from datetime import UTC, datetime
 from pathlib import Path
 
 import rumps
 from PyObjCTools import AppHelper
 
-from hushtype import autostart, history
+from hushtype import autostart, chooser, history
 from hushtype import hotkey as hotkeys
 from hushtype.board import PermissionBoard
 from hushtype.config import (
@@ -26,6 +27,10 @@ from hushtype.paster import set_clipboard
 from hushtype.pipeline import COPIED_NOTICE
 from hushtype.runtime import notify
 from hushtype.transcriber import MENU_LANGUAGES, is_supported, language_name
+
+
+def _span(days: int) -> str:
+    return "24 hours" if days == 1 else f"{days} days"
 
 
 class MenuMixin:
@@ -260,6 +265,9 @@ class MenuMixin:
             autostart.enable() if value else autostart.disable()
             self.autostart_item.state = autostart.is_enabled()
             return
+        if key == "recent_days":
+            self._set_history_days(value)
+            return
         self.cfg[key] = value
         save_config(self.cfg)
         item = {
@@ -272,6 +280,33 @@ class MenuMixin:
             item.state = value
         if key in ("fast_mode", "translate"):
             self._reconfigure_transcriber()
+
+    def _set_history_days(self, days: int) -> None:
+        """History is kept only as long as Home lists it, so a shorter span
+        deletes older dictations, after asking."""
+        now = datetime.now(UTC)  # one cutoff, so it deletes the N it asked about
+        older = history.count_older(HISTORY_PATH, days, now)
+        if older and not chooser.confirm(
+            f"Delete {older} older dictation{'s' if older != 1 else ''}?",
+            f"HushType will keep only the last {_span(days)}. "
+            "Dictations older than that are deleted and cannot be restored.",
+            "Delete",
+        ):
+            return  # the span stays as it was
+        self.cfg["recent_days"] = days
+        save_config(self.cfg)
+        history.prune(HISTORY_PATH, days, now)
+
+    def clear_history(self) -> None:
+        """Delete every dictation, after asking. Dictionary, settings, stats
+        and saved recordings stay."""
+        if chooser.confirm(
+            "Clear your dictation history?",
+            "Every dictation HushType has kept is deleted and cannot be "
+            "restored. Your dictionary, settings and saved recordings stay.",
+            "Clear history",
+        ):
+            history.clear(HISTORY_PATH)
 
     def _open_board(self):
         if self.board is None:
