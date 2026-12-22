@@ -44,7 +44,7 @@ from hushtype.transcriber import MENU_LANGUAGES, is_supported, language_name
 UI = Path(__file__).resolve().parent / "resources" / "ui" / "index.html"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
 RECENT_DAY_CHOICES = (1, 7, 14, 30)
-RECENT_MAX = 2000  # the most the Home list shows, however many days
+RECENT_MAX = history.MAX_ENTRIES  # all that is kept, so no day is cut short
 # sites the page may open in the browser
 _OPENABLE_HOSTS = ("ollama.com", "github.com")
 _SETTING_KEYS = (

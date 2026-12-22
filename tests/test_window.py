@@ -161,3 +161,18 @@ def test_history_keeps_30_days(tmp_path):
     texts = [json.loads(x)["text"] for x in lines if x.startswith("{")]
     assert texts == ["29 days ago", "2 days ago", "new"]
     assert "not json" in lines  # unreadable lines are kept, never lost
+
+
+def test_thirty_days_of_heavy_use_are_all_listed(tmp_path):
+    # 80 dictations a day for 30 days: more than the old 2000 cap
+    path = tmp_path / "history.jsonl"
+    lines = [
+        json.dumps(
+            {"ts": (NOW - timedelta(minutes=18 * i)).isoformat(), "text": f"d{i}"}
+        )
+        for i in range(2400, 0, -1)
+    ]
+    path.write_text("\n".join(lines) + "\n")
+    shown = window._recent(path, 30, now=NOW)
+    assert len(shown) == 2400
+    assert shown[-1]["text"] == "d2400"
