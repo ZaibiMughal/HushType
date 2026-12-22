@@ -23,6 +23,22 @@ def ask(question: str, options: list[str]) -> int | None:
     alert.addButtonWithTitle_("Cancel").setKeyEquivalent_("\x1b")
     for i in reversed(range(len(options))):
         alert.addButtonWithTitle_(str(i + 1)).setKeyEquivalent_(str(i + 1))
+    button = _run(alert) - NSAlertFirstButtonReturn  # 0 is Cancel
+    return len(options) - button if 1 <= button <= len(options) else None
+
+
+def confirm(question: str, detail: str, action: str) -> bool:
+    """Main thread only. True only if the action button is clicked; Esc
+    cancels and no key presses the action, so a stray key never deletes."""
+    alert = NSAlert.alloc().init()
+    alert.setMessageText_(question)
+    alert.setInformativeText_(detail)
+    alert.addButtonWithTitle_("Cancel").setKeyEquivalent_("\x1b")
+    alert.addButtonWithTitle_(action).setKeyEquivalent_("")
+    return _run(alert) == NSAlertFirstButtonReturn + 1
+
+
+def _run(alert) -> int:
     # a menu bar app must come forward, or the popup opens behind other windows
     app = NSApplication.sharedApplication()
     if hasattr(app, "activate"):
@@ -30,8 +46,7 @@ def ask(question: str, options: list[str]) -> int | None:
     else:
         app.activateIgnoringOtherApps_(True)
     alert.window().setLevel_(NSFloatingWindowLevel)
-    button = alert.runModal() - NSAlertFirstButtonReturn  # 0 is Cancel
-    return len(options) - button if 1 <= button <= len(options) else None
+    return alert.runModal()
 
 
 def reactivate(pid: int) -> None:

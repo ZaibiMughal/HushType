@@ -9,8 +9,12 @@ All notable changes to HushType are listed here. The format follows
 ### Added
 
 - Home can list your dictations from the last 24 hours, 7, 14 or 30 days,
-  grouped by day. Pick the span next to the list or in Settings. HushType
-  now keeps 30 days of history (it used to keep the last 500 dictations).
+  grouped by day. Pick the span next to the list or in Settings.
+- History is kept only for that span (7 days by default; it used to be the
+  last 500 dictations). Choosing a shorter span asks first, then deletes the
+  older dictations.
+- **Clear history** in Settings deletes every dictation after asking. Your
+  dictionary, settings and saved recordings stay.
 
 ### Changed
 

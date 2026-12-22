@@ -335,7 +335,8 @@
       <div class="setting"><div><div class="setting-title">Hotkey</div><div class="setting-help">Hold it to dictate, double tap for hands free.</div></div><select id="hotkey"></select></div>
       <div class="setting"><div><div class="setting-title">Language</div><div class="setting-help">Auto detect works for mixed speech; pick one for the best accuracy.</div></div><select id="language"></select></div>
       <div class="setting" data-toggle="autostart"><div><div class="setting-title">Start at login</div></div></div>
-      <div class="setting"><div><div class="setting-title">Dictations on Home</div><div class="setting-help">How many days of dictations Home lists. HushType keeps the last 30 days.</div></div><select id="recent_days"></select></div>
+      <div class="setting"><div><div class="setting-title">Dictations on Home</div><div class="setting-help">HushType keeps only these days; older dictations are deleted.</div></div><select id="recent_days"></select></div>
+      <div class="setting"><div><div class="setting-title">Dictation history</div><div class="setting-help">Delete every dictation HushType has kept. Your dictionary and settings stay.</div></div><button class="ghost" id="clear-history">Clear history</button></div>
       <div class="setting" data-toggle="sound_cues"><div><div class="setting-title">Sounds</div><div class="setting-help">A soft sound when recording starts and stops.</div></div></div>
       <div class="setting" data-toggle="show_overlay"><div><div class="setting-title">Status bubble</div><div class="setting-help">Shows Recording and Transcribing at the top of the screen.</div></div></div>
     </div>
@@ -595,6 +596,7 @@
   ["recent_days", "recent_days2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "recent_days", value: Number(e.target.value) })));
   ["language", "language2"].forEach((id) => $(id).addEventListener("change", (e) => post({ action: "set", key: "language", value: e.target.value })));
   $("open-file").addEventListener("click", () => post({ action: "settings_file" }));
+  $("clear-history").addEventListener("click", () => post({ action: "clear_history" }));
   document.querySelectorAll("[data-url]").forEach((b) => b.addEventListener("click", () => post({ action: "open_url", url: b.dataset.url })));
   $("finish").addEventListener("click", () => { post({ action: "onboarded" }); navigate("home"); });
   $("try").addEventListener("input", () => $("step-try").classList.toggle("done", $("try").value.trim().length > 0));

@@ -147,16 +147,16 @@ def test_recent_days_setting_is_checked(tmp_path):
     for bad in (0, 31, 365, "30", True, 7.0, None):
         assert not window._valid_setting("recent_days", bad)
     cfg = copy.deepcopy(config.DEFAULTS)
-    assert window.recent_days(cfg) == 7
+    assert history.keep_days(cfg) == 7
     cfg["recent_days"] = 999  # a hand edited settings file
-    assert window.recent_days(cfg) == 7
+    assert history.keep_days(cfg) == 7
 
 
 def test_history_keeps_30_days(tmp_path):
     h = tmp_path / "history.jsonl"
     _history(h, [45, 31, 29, 2])
     h.write_text(h.read_text() + "not json\n")
-    history.append("new", 1.0, h)
+    history.append("new", 1.0, h, days=30)
     lines = h.read_text().splitlines()
     texts = [json.loads(x)["text"] for x in lines if x.startswith("{")]
     assert texts == ["29 days ago", "2 days ago", "new"]
@@ -176,3 +176,18 @@ def test_thirty_days_of_heavy_use_are_all_listed(tmp_path):
     shown = window._recent(path, 30, now=NOW)
     assert len(shown) == 2400
     assert shown[-1]["text"] == "d2400"
+
+
+def test_history_keeps_only_the_chosen_span(tmp_path):
+    h = tmp_path / "history.jsonl"
+    _history(h, [20, 10, 6, 0.5])
+    history.append("new", 1.0, h)  # the default span is 7 days
+    texts = [json.loads(x)["text"] for x in h.read_text().splitlines()]
+    assert texts == ["6 days ago", "0.5 days ago", "new"]
+
+
+def test_page_can_ask_to_clear_history():
+    w = bridge()
+    w.handle({"action": "clear_history"})
+    assert w.app.calls == [("clear_history",)]
+    assert w.pushed == 1  # the page gets fresh state at once

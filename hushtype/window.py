@@ -43,7 +43,6 @@ from hushtype.transcriber import MENU_LANGUAGES, is_supported, language_name
 
 UI = Path(__file__).resolve().parent / "resources" / "ui" / "index.html"
 VERSION_FILE = Path(__file__).resolve().parent.parent / "VERSION"
-RECENT_DAY_CHOICES = (1, 7, 14, 30)
 RECENT_MAX = history.MAX_ENTRIES  # all that is kept, so no day is cut short
 # sites the page may open in the browser
 _OPENABLE_HOSTS = ("ollama.com", "github.com")
@@ -72,7 +71,7 @@ def _valid_setting(key: str, value: object) -> bool:
     if key == "language":
         return isinstance(value, str) and is_supported(value)
     if key == "recent_days":
-        return type(value) is int and value in RECENT_DAY_CHOICES
+        return type(value) is int and value in history.DAY_CHOICES
     return isinstance(value, bool)
 
 
@@ -101,13 +100,6 @@ def _recent(history_path: Path, days: int, now: datetime | None = None) -> list[
     return out
 
 
-def recent_days(cfg: dict) -> int:
-    """The Home list's span in days; a bad value in the settings file falls
-    back to the default."""
-    days = cfg.get("recent_days")
-    return days if type(days) is int and days in RECENT_DAY_CHOICES else 7
-
-
 def build_state(cfg: dict, history_path: Path, stats_path: Path) -> dict:
     """Everything the page shows, as plain JSON data."""
     languages = [{"code": c, "name": n} for c, n in MENU_LANGUAGES]
@@ -132,8 +124,8 @@ def build_state(cfg: dict, history_path: Path, stats_path: Path) -> dict:
         "styles": cfg["styles"],
         "app_categories": cfg["app_categories"],
         "stats": stats.summary(stats_path),
-        "recent": _recent(history_path, recent_days(cfg)),
-        "recent_days": recent_days(cfg),
+        "recent": _recent(history_path, history.keep_days(cfg)),
+        "recent_days": history.keep_days(cfg),
     }
 
 
@@ -308,6 +300,8 @@ class MainWindow:
         elif action == "settings_file":
             app.open_settings_file()
             return
+        elif action == "clear_history":
+            app.clear_history()
         elif action == "onboarded":
             app.set_option("onboarded", True)
         else:

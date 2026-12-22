@@ -91,7 +91,8 @@ items are close, you pick from the top three.
 
 **A note to self.** An idea comes up while you are coding. Start with
 "note to self" and say it. It is kept in your history (open it from the
-menu) and never pasted into the window you are in.
+menu) for as long as your dictations are kept, and never pasted into the
+window you are in.
 
 **Long dictation, hands free.** You want to think out loud for a few
 minutes without holding a key. Double tap Right Option, talk as long as
@@ -174,8 +175,12 @@ read in an afternoon.
   seconds after pasting, only to spot a name you corrected. It counts key
   presses (never which keys) so it only learns changes you typed. Stats keep
   daily word counts only, never text.
+- Your dictations are kept only as long as Home lists them: the last 24
+  hours, 7, 14 or 30 days (7 by default, in **Settings**, "Dictations on
+  Home"). Older ones are deleted. **Clear history** in Settings deletes all
+  of them at once.
 - Everything HushType stores is in `~/Library/Application Support/HushType/`
-  (settings, the last 30 days of history, the last 5 recordings, saved
+  (settings, your dictation history, the last 5 recordings, saved
   recordings). The log at
   `~/Library/Logs/HushType.log` records timings and sizes, never your words.
 
