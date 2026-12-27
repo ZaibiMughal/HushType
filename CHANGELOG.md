@@ -28,7 +28,7 @@ All notable changes to HushType are listed here. The format follows
 
 ### Fixed
 
-- HushType no longer grows to many gigabytes of memory over a day of
+- HushType no longer grows to many gigabytes of memory over days of
   dictation. It now keeps at most 512 MB of spare graphics memory for reuse
   and gives the rest back, with the same speed and the same text.
 
