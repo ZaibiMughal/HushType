@@ -3,7 +3,7 @@ microphone, Whisper, Ollama and the clipboard replaced by fakes."""
 
 import copy
 import json
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
@@ -522,3 +522,35 @@ def test_notice_is_plain_for_text_hushtype_did_not_copy(run):
     run.moved = True
     run.say("Copied one.")
     assert run.notices == [pipeline.COPIED_NOTICE]
+
+
+def _old_line(days_ago: int, text: str) -> str:
+    ts = (datetime.now(UTC) - timedelta(days=days_ago)).isoformat()
+    return json.dumps({"ts": ts, "text": text, "duration_sec": 1.0}) + "\n"
+
+
+def test_clearing_history_empties_the_menu(run, monkeypatch):
+    run.say("Something private.")
+    assert len(run.menu_titles()) == 1
+    monkeypatch.setattr(menu.chooser, "confirm", lambda *a: True)
+    run.app.clear_history()
+    assert run.menu_titles() == ["No dictations yet"]
+
+
+def test_a_shorter_span_takes_old_dictations_off_the_menu(run, monkeypatch):
+    run.history.write_text(_old_line(5, "Five days old."))
+    run.say("From today.")
+    assert any(t.endswith("Five days old.") for t in run.menu_titles())
+    monkeypatch.setattr(menu.chooser, "confirm", lambda *a: True)
+    monkeypatch.setattr(menu, "save_config", lambda cfg: None)
+    run.app._set_history_days(1)
+    titles = run.menu_titles()
+    assert len(titles) == 1 and titles[0].endswith("From today.")
+
+
+def test_a_dictation_prunes_old_ones_off_the_menu(run):
+    run.app.cfg["recent_days"] = 7
+    run.history.write_text(_old_line(30, "A month old."))
+    run.say("Fresh one.")
+    titles = run.menu_titles()
+    assert len(titles) == 1 and titles[0].endswith("Fresh one.")
