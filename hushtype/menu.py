@@ -6,6 +6,7 @@ overlay methods. Settings changed here are saved to the config file at once.
 """
 
 import subprocess
+from datetime import datetime
 from pathlib import Path
 
 import rumps
@@ -23,9 +24,39 @@ from hushtype.config import (
 )
 from hushtype.hotkey import HotkeyListener
 from hushtype.paster import set_clipboard
-from hushtype.pipeline import COPIED_NOTICE
+from hushtype.pipeline import COPIED_NOTICE, RECENT_COPIES
 from hushtype.runtime import notify
 from hushtype.transcriber import MENU_LANGUAGES, is_supported, language_name
+
+RECENT_MENU = "Copy a recent dictation"
+PREVIEW_CHARS = 40
+
+
+def recent_rows(entries: list[dict], now: datetime | None = None) -> list[tuple]:
+    """(menu title, full text) for each history entry, newest first: the
+    local time (with the date when not today) and the start of the text on
+    one line. Titles are unique, because the menu is keyed by title."""
+    now = now or datetime.now().astimezone()
+    rows, seen = [], set()
+    for entry in entries:
+        text = entry["text"]
+        preview = " ".join(text.split())
+        if len(preview) > PREVIEW_CHARS:
+            preview = preview[:PREVIEW_CHARS].rstrip() + "…"
+        try:
+            when = datetime.fromisoformat(entry["ts"]).astimezone(now.tzinfo)
+            stamp = when.strftime(
+                "%H:%M" if when.date() == now.date() else "%-d %b %H:%M"
+            )
+            title = f"{stamp}  {preview}"
+        except (ValueError, TypeError):
+            title = preview
+        base, n = title, 2
+        while title in seen:
+            title, n = f"{base} ({n})", n + 1
+        seen.add(title)
+        rows.append((title, text))
+    return rows
 
 
 class MenuMixin:
@@ -54,6 +85,9 @@ class MenuMixin:
         )
         self.autostart_item.state = autostart.is_enabled()
         self.main_window = None
+        self._recent_menu = rumps.MenuItem(RECENT_MENU)
+        self._recent_menu.add(rumps.MenuItem("No dictations yet"))
+        self._fill_recent(self._recent_rows())
         self.menu = [
             self.enabled_item,
             rumps.MenuItem("Open HushType", callback=self._show_home),
@@ -67,7 +101,7 @@ class MenuMixin:
             self._hotkey_menu(),
             None,
             rumps.MenuItem("Edit dictionary", callback=self._open_dictionary),
-            rumps.MenuItem("Copy last dictation", callback=self._copy_last),
+            self._recent_menu,
             rumps.MenuItem(
                 "Fix a word in the last dictation…", callback=self._fix_word
             ),
@@ -242,6 +276,35 @@ class MenuMixin:
 
     def copy_text(self, text: str) -> None:
         set_clipboard(text)
+        self._last_copied = text
+
+    # -- Copy a recent dictation ---------------------------------------------
+    def _recent_rows(self) -> list[tuple]:
+        try:
+            return recent_rows(history.recent(HISTORY_PATH, RECENT_COPIES))
+        except OSError:
+            return []
+
+    def _refresh_recent(self) -> None:
+        """Refill the menu from history; history is read on the calling
+        thread and the menu changes on the main thread."""
+        rows = self._recent_rows()
+        AppHelper.callAfter(self._fill_recent, rows)
+
+    def _fill_recent(self, rows: list[tuple]) -> None:
+        self._recent_menu.clear()
+        if not rows:
+            self._recent_menu.add(rumps.MenuItem("No dictations yet"))
+            return
+        for title, text in rows:
+            # each item keeps its own text, never a position in the list
+            self._recent_menu.add(
+                rumps.MenuItem(title, callback=lambda _, t=text: self._copy_recent(t))
+            )
+
+    def _copy_recent(self, text: str) -> None:
+        self.copy_text(text)
+        self._overlay_notice(COPIED_NOTICE)
 
     def open_url(self, url: str) -> None:
         subprocess.Popen(["/usr/bin/open", url])
@@ -289,14 +352,6 @@ class MenuMixin:
 
     def _retry_last(self, _):
         self._actions.put("retry")
-
-    def _copy_last(self, _):
-        text = history.last_text(HISTORY_PATH)
-        if not text:
-            notify("No dictation in history yet.")
-            return
-        set_clipboard(text)
-        self._overlay_notice(COPIED_NOTICE)
 
     def _fix_word(self, _):
         """Teach a correction from the last dictation: it is applied to every
