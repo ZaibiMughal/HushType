@@ -390,16 +390,16 @@ def click(run, title):
 
 
 def test_long_copy_is_not_lost_when_a_newer_one_is_copied(run, monkeypatch):
-    # the owner's case: no text field, a long dictation, then another one
-    # recorded while the first was still transcribing; each job is judged by
-    # the focus captured when its own recording started
-    moved_targets = {"no field A", "no field B"}
+    # a long dictation copied because focus moved while it was transcribed,
+    # then another one recorded meanwhile and copied for the same reason;
+    # each job is judged by the focus captured when its own recording started
+    moved_targets = {"focus A", "focus B"}
     monkeypatch.setattr(
         pipeline.focus, "changed", lambda target, now: target in moved_targets
     )
-    run.app._target_focus = "no field A"
+    run.app._target_focus = "focus A"
     run.say(LONG)
-    run.app._target_focus = "no field B"
+    run.app._target_focus = "focus B"
     run.say("Also call Sara at five.")
     assert run.pasted == []
     assert run.copied == [LONG, "Also call Sara at five."]

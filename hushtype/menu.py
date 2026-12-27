@@ -34,8 +34,8 @@ PREVIEW_CHARS = 40
 
 def recent_rows(entries: list[dict], now: datetime | None = None) -> list[tuple]:
     """(menu title, full text) for each history entry, newest first: the
-    local time (with the date when not today) and the start of the text on
-    one line. Titles are unique, because the menu is keyed by title."""
+    local date and time and the start of the text on one line. Titles are
+    unique, because the menu is keyed by title."""
     now = now or datetime.now().astimezone()
     rows, seen = [], set()
     for entry in entries:
@@ -45,10 +45,9 @@ def recent_rows(entries: list[dict], now: datetime | None = None) -> list[tuple]
             preview = preview[:PREVIEW_CHARS].rstrip() + "…"
         try:
             when = datetime.fromisoformat(entry["ts"]).astimezone(now.tzinfo)
-            stamp = when.strftime(
-                "%H:%M" if when.date() == now.date() else "%-d %b %H:%M"
-            )
-            title = f"{stamp}  {preview}"
+            # always with the date: the menu is refilled only after a
+            # dictation, so "today" would go stale overnight
+            title = f"{when.strftime('%-d %b %H:%M')}  {preview}"
         except (ValueError, TypeError):
             title = preview
         base, n = title, 2

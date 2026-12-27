@@ -262,7 +262,7 @@ the menu bar icon mirrors it.
   sound-alikes are fixed too ("super base" becomes "Supabase", "Versaul"
   becomes "Vercel").
 - **Copy a recent dictation:** your last 5 dictations, newest first, with
-  the time and the start of each. Click one to put all of it back on your
+  the date, time and start of each. Click one to put all of it back on your
   clipboard, for example when a newer copied dictation replaced one you had
   not pasted yet. The menu shows the start of your dictations, so keep that
   in mind when you share your screen.
