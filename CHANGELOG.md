@@ -17,6 +17,11 @@ All notable changes to HushType are listed here. The format follows
   says how many older dictations it would delete and asks first.
 - **Clear history** in Settings deletes every dictation after asking. Your
   dictionary, settings and saved recordings stay.
+- **Copy a recent dictation** in the menu bar: your last 5 dictations, newest
+  first. Click one to copy all of it again. When a newer dictation is copied
+  over one still on your clipboard, the bubble says the one before is in the
+  menu bar, so a long dictation is never hard to get back. It replaces Copy
+  last dictation.
 
 ### Changed
 

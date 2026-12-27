@@ -124,3 +124,23 @@ def last_text(history_path: Path) -> str | None:
         except (json.JSONDecodeError, KeyError, TypeError):
             continue
     return None
+
+
+def recent(history_path: Path, n: int) -> list[dict]:
+    """The newest n readable entries, newest first, as {"ts", "text"} with
+    the note/format tag stripped like last_text. Broken lines are skipped."""
+    history_path = Path(history_path)
+    if not history_path.exists():
+        return []
+    found = []
+    for line in reversed(history_path.read_text().strip().splitlines()):
+        if len(found) == n:
+            break
+        try:
+            entry = json.loads(line)
+            text = _TAG.sub("", entry["text"], count=1)
+        except (json.JSONDecodeError, KeyError, TypeError):
+            continue
+        if isinstance(text, str) and text:
+            found.append({"ts": str(entry.get("ts", "")), "text": text})
+    return found

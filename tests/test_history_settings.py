@@ -83,7 +83,7 @@ def test_clear_empties_history_and_the_home_page_state(app, monkeypatch, tmp_pat
     assert app.history.read_text() == ""
     state = window.build_state(app.cfg, app.history, tmp_path / "stats.json")
     assert state["recent"] == []
-    assert history.last_text(app.history) is None  # "Copy last dictation" too
+    assert history.last_text(app.history) is None  # Fix a word has nothing left either
     assert dictionary.read_text() == "Vercel\n"
 
 

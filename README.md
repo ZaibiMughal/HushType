@@ -269,8 +269,12 @@ the menu bar icon mirrors it.
   line, or say "add <word> to the dictionary" and spell it. Near misses and
   sound-alikes are fixed too ("super base" becomes "Supabase", "Versaul"
   becomes "Vercel").
-- **Copy last dictation** and **Transcribe last recording again:** recovery
-  when something went wrong.
+- **Copy a recent dictation:** your last 5 dictations, newest first, with
+  the date, time and start of each. Click one to put all of it back on your
+  clipboard, for example when a newer copied dictation replaced one you had
+  not pasted yet. The menu shows the start of your dictations, so keep that
+  in mind when you share your screen.
+- **Transcribe last recording again:** recovery when something went wrong.
 - **Fix a word in the last dictation…:** type the word that came out wrong
   and what you meant. HushType fixes it in every dictation from then on (and
   puts the fixed text on your clipboard), so it learns your accent and your
@@ -404,7 +408,9 @@ Useful keys:
   the right device is selected and the level moves when you speak.
 - **Text appears in the clipboard instead of being pasted.** You switched
   windows or fields while it was transcribing, so HushType did not guess
-  where to paste. Press ⌘V.
+  where to paste. Press ⌘V. If a newer dictation was copied over it, the
+  bubble says "The one before is in the menu bar": pick it under **Copy a
+  recent dictation**.
 - **Wrong language or script.** Pick your language in the **Language** menu.
 - **The first dictation is slow.** The model loads on launch; wait for the
   "Ready" notification.

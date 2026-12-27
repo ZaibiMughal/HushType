@@ -46,3 +46,24 @@ def test_last_text_strips_note_and_format_tags(tmp_path):
 
 def test_last_text_none_when_no_history(tmp_path):
     assert history.last_text(tmp_path / "missing.jsonl") is None
+
+
+def test_recent_is_newest_first_tag_stripped_and_skips_broken_lines(tmp_path):
+    p = tmp_path / "history.jsonl"
+    p.write_text(
+        '{"ts": "t1", "text": "one"}\n'
+        "{broken\n"
+        '["a", "list"]\n'
+        '{"ts": "t2", "text": "[gmail] two"}\n'
+        '{"ts": "t3", "text": ""}\n'
+        '{"ts": "t4", "text": "three"}\n'
+    )
+    assert history.recent(p, 2) == [
+        {"ts": "t4", "text": "three"},
+        {"ts": "t2", "text": "two"},
+    ]
+    assert [e["text"] for e in history.recent(p, 10)] == ["three", "two", "one"]
+
+
+def test_recent_without_history_is_empty(tmp_path):
+    assert history.recent(tmp_path / "none.jsonl", 5) == []

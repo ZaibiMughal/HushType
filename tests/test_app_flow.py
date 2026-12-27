@@ -3,13 +3,14 @@ microphone, Whisper, Ollama and the clipboard replaced by fakes."""
 
 import copy
 import json
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pytest
+import rumps
 
 from hushtype import app as appmod
-from hushtype import config, context, paster, pipeline, snippets
+from hushtype import config, context, menu, paster, pipeline, snippets
 
 SPEECH = (np.random.default_rng(0).standard_normal(16000) * 0.1).astype(np.float32)
 QUIET = (np.random.default_rng(0).standard_normal(16000) * 0.002).astype(np.float32)
@@ -38,6 +39,7 @@ class Run:
 
     def __init__(self, monkeypatch, tmp_path):
         self.pasted, self.copied, self.notices, self.notified = [], [], [], []
+        self.clipboard = None  # what the clipboard holds now
         self.enters = 0
         self.moved = False
         self.history = tmp_path / "history.jsonl"
@@ -46,8 +48,13 @@ class Run:
         monkeypatch.setattr(pipeline, "SNIPPETS_DIR", self.snippets)
         monkeypatch.setattr(pipeline, "STATS_PATH", tmp_path / "stats.json")
         monkeypatch.setattr(pipeline, "paste_text", lambda t, d: self.pasted.append(t))
-        monkeypatch.setattr(pipeline, "set_clipboard", self.copied.append)
-        monkeypatch.setattr(paster, "set_clipboard", self.copied.append)
+        monkeypatch.setattr(pipeline, "set_clipboard", self._copy)
+        monkeypatch.setattr(paster, "set_clipboard", self._copy)
+        monkeypatch.setattr(menu, "set_clipboard", self._copy)
+        monkeypatch.setattr(pipeline, "get_clipboard", lambda: self.clipboard)
+        monkeypatch.setattr(menu, "HISTORY_PATH", self.history)
+        # the menu is changed on the main thread; here, at once
+        monkeypatch.setattr(menu.AppHelper, "callAfter", lambda fn, *a: fn(*a))
         monkeypatch.setattr(pipeline, "press_enter", self._enter)
         monkeypatch.setattr(pipeline, "notify", self.notified.append)
         monkeypatch.setattr(pipeline, "log", lambda m: None)
@@ -82,12 +89,21 @@ class Run:
         a._overlay_notice = self.notices.append
         a._set_icon = lambda path: None
         a._index_snippets = lambda: None  # no Ollama: keyword search only
+        a._recent_menu = rumps.MenuItem(menu.RECENT_MENU)
+        a._recent_menu.add(rumps.MenuItem("No dictations yet"))
         self.app = a
 
     def _llm(self, url, payload, timeout):
         if isinstance(self.llm, Exception):
             raise self.llm
         return {"response": self.llm}
+
+    def _copy(self, text):
+        self.copied.append(text)
+        self.clipboard = text
+
+    def menu_titles(self):
+        return list(self.app._recent_menu.keys())
 
     def _enter(self):
         self.enters += 1
@@ -359,3 +375,182 @@ def test_edits_are_not_watched_when_turned_off(run, monkeypatch):
     run.app._target_focus = pipeline.focus.Focus(pid=1, element="FIELD")
     run.say("Hello there.")
     assert run.pasted == ["Hello there."]
+
+
+# -- Copy a recent dictation ------------------------------------------------
+LONG = (
+    "Here is the full proposal for the client.\n"
+    "First we fix the login page, then we move the reports to the new server."
+)
+
+
+def click(run, title):
+    item = run.app._recent_menu[title]
+    item.callback(item)
+
+
+def test_long_copy_is_not_lost_when_a_newer_one_is_copied(run, monkeypatch):
+    # a long dictation copied because focus moved while it was transcribed,
+    # then another one recorded meanwhile and copied for the same reason;
+    # each job is judged by the focus captured when its own recording started
+    moved_targets = {"focus A", "focus B"}
+    monkeypatch.setattr(
+        pipeline.focus, "changed", lambda target, now: target in moved_targets
+    )
+    run.app._target_focus = "focus A"
+    run.say(LONG)
+    run.app._target_focus = "focus B"
+    run.say("Also call Sara at five.")
+    assert run.pasted == []
+    assert run.copied == [LONG, "Also call Sara at five."]
+    assert run.notices == [pipeline.COPIED_NOTICE, pipeline.REPLACED_NOTICE]
+    titles = run.menu_titles()
+    assert len(titles) == 2
+    assert titles[0].endswith("Also call Sara at five.")  # newest first
+    assert "Here is the full proposal for the client" in titles[1]
+    assert "\n" not in titles[1] and titles[1].endswith("…")
+    click(run, titles[1])
+    assert run.clipboard == LONG  # all of it, not the preview
+    assert run.notices[-1] == pipeline.COPIED_NOTICE
+
+
+def test_copy_replaced_after_a_normal_paste_still_says_so(run):
+    run.moved = True
+    run.say("First thing to keep.")
+    run.moved = False
+    run.say("Pasted in a field.")  # the paste puts the copied text back
+    assert run.clipboard == "First thing to keep."
+    run.moved = True
+    run.say("Third one, copied.")
+    assert run.notices[-1] == pipeline.REPLACED_NOTICE
+
+
+def test_notice_never_points_to_the_menu_for_text_it_does_not_list(run):
+    run.app._last_copied = "a saved recording found by paste saved"
+    run.clipboard = run.app._last_copied  # copied by recall, not in history
+    run.moved = True
+    run.say("New dictation.")
+    assert run.notices == [pipeline.COPIED_NOTICE]
+
+
+def test_notice_is_plain_when_the_user_copied_something_else(run):
+    run.moved = True
+    run.say("Copied dictation.")
+    run.clipboard = "something the user copied themselves"
+    run.say("Another copied dictation.")
+    assert run.notices[-1] == pipeline.COPIED_NOTICE
+
+
+def test_notice_is_plain_once_the_replaced_one_left_the_menu(run):
+    run.moved = True
+    run.say("Old copied dictation.")
+    run.moved = False
+    for i in range(pipeline.RECENT_COPIES):
+        run.say(f"Pasted number {i}.")
+    run.moved = True
+    run.say("Fresh copy.")
+    assert run.notices[-1] == pipeline.COPIED_NOTICE
+    assert not any("Old copied" in t for t in run.menu_titles())
+
+
+def test_same_text_copied_twice_is_not_called_a_replacement(run):
+    run.moved = True
+    run.say("Same words.")
+    run.say("Same words.")
+    assert run.notices == [pipeline.COPIED_NOTICE, pipeline.COPIED_NOTICE]
+    assert len(run.menu_titles()) == 2  # both listed, titles kept unique
+
+
+def test_copy_happens_even_if_reading_the_clipboard_fails(run, monkeypatch):
+    def broken():
+        raise RuntimeError("pasteboard unavailable")
+
+    monkeypatch.setattr(pipeline, "get_clipboard", broken)
+    run.moved = True
+    run.say("Keep this anyway.")
+    assert run.clipboard == "Keep this anyway."
+    assert run.notices == [pipeline.COPIED_NOTICE]
+
+
+def test_menu_lists_the_last_five_and_says_when_empty(run):
+    run.say("anything", audio=SILENCE)  # dropped: nothing saved
+    assert run.menu_titles() == ["No dictations yet"]
+    assert run.app._recent_menu["No dictations yet"].callback is None
+    for i in range(7):
+        run.say(f"Dictation number {i}.")
+    titles = run.menu_titles()
+    assert len(titles) == pipeline.RECENT_COPIES
+    assert titles[0].endswith("Dictation number 6.")
+    assert titles[-1].endswith("Dictation number 2.")
+
+
+def test_a_menu_item_keeps_its_own_text_after_the_list_changes(run):
+    run.say("The first one.")
+    old_item = run.app._recent_menu[run.menu_titles()[0]]
+    run.say("The second one.")  # the menu is refilled
+    old_item.callback(old_item)
+    assert run.clipboard == "The first one."
+
+
+def test_menu_strips_note_tags_and_skips_broken_lines(run):
+    run.history.write_text(
+        '{"ts": "2026-12-27T10:00:00+00:00", "text": "[NOTE] buy milk"}\n'
+        "not json at all\n"
+        '{"ts": "2026-12-27T10:01:00+00:00", "text": "Hello."}\n'
+    )
+    run.app._refresh_recent()
+    titles = run.menu_titles()
+    assert len(titles) == 2
+    assert titles[0].endswith("Hello.") and titles[1].endswith("buy milk")
+
+
+def test_a_failing_menu_refresh_never_blocks_the_result(run, monkeypatch):
+    def broken():
+        raise RuntimeError("menu unavailable")
+
+    run.app._refresh_recent = broken
+    run.moved = True
+    run.say("Still delivered.")
+    assert run.clipboard == "Still delivered."
+    assert run.notices == [pipeline.COPIED_NOTICE]
+    assert run.app._busy is False
+
+
+def test_notice_is_plain_for_text_hushtype_did_not_copy(run):
+    run.say("Pasted into a field.")
+    run.clipboard = "Pasted into a field."  # the user copied it themselves
+    run.moved = True
+    run.say("Copied one.")
+    assert run.notices == [pipeline.COPIED_NOTICE]
+
+
+def _old_line(days_ago: int, text: str) -> str:
+    ts = (datetime.now(UTC) - timedelta(days=days_ago)).isoformat()
+    return json.dumps({"ts": ts, "text": text, "duration_sec": 1.0}) + "\n"
+
+
+def test_clearing_history_empties_the_menu(run, monkeypatch):
+    run.say("Something private.")
+    assert len(run.menu_titles()) == 1
+    monkeypatch.setattr(menu.chooser, "confirm", lambda *a: True)
+    run.app.clear_history()
+    assert run.menu_titles() == ["No dictations yet"]
+
+
+def test_a_shorter_span_takes_old_dictations_off_the_menu(run, monkeypatch):
+    run.history.write_text(_old_line(5, "Five days old."))
+    run.say("From today.")
+    assert any(t.endswith("Five days old.") for t in run.menu_titles())
+    monkeypatch.setattr(menu.chooser, "confirm", lambda *a: True)
+    monkeypatch.setattr(menu, "save_config", lambda cfg: None)
+    run.app._set_history_days(1)
+    titles = run.menu_titles()
+    assert len(titles) == 1 and titles[0].endswith("From today.")
+
+
+def test_a_dictation_prunes_old_ones_off_the_menu(run):
+    run.app.cfg["recent_days"] = 7
+    run.history.write_text(_old_line(30, "A month old."))
+    run.say("Fresh one.")
+    titles = run.menu_titles()
+    assert len(titles) == 1 and titles[0].endswith("Fresh one.")

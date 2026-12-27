@@ -38,12 +38,15 @@ from hushtype.commands import extract_command
 from hushtype.config import HISTORY_PATH, SNIPPETS_DIR, STATS_PATH, save_config
 from hushtype.formatter import FormatError, extract_format_target, format_text
 from hushtype.frontapp import TONE_PROMPTS, frontmost_app
-from hushtype.paster import paste_text, press_enter, set_clipboard
+from hushtype.paster import get_clipboard, paste_text, press_enter, set_clipboard
 from hushtype.polish import polish
 from hushtype.recorder import SAMPLE_RATE
 from hushtype.runtime import log, notify, on_main, watch
 
 COPIED_NOTICE = "Copied. Press ⌘V to paste"
+# a copy replaced an earlier copied dictation that the menu still lists
+REPLACED_NOTICE = "Copied. The one before is in the menu bar"
+RECENT_COPIES = 5  # dictations listed under Copy a recent dictation
 PROCESS_HANG_SEC = 90  # stack dump if one dictation takes longer than this
 SCREEN_WAIT_SEC = 1.0  # how long processing waits for the on-screen context
 
@@ -198,8 +201,7 @@ class PipelineMixin:
                     stats.record(STATS_PATH, text, duration)
                 if moved:
                     # never guess where to paste; keep it on the clipboard
-                    set_clipboard(text)
-                    notice = COPIED_NOTICE
+                    notice = self._copy(text)
                     log("focus changed during dictation: copied, not pasted")
                     return
                 paste_text(text, self.cfg["clipboard_restore_delay_sec"])
@@ -213,13 +215,37 @@ class PipelineMixin:
             if text:
                 if not saved:
                     self._save_history(text, duration)
-                set_clipboard(text)
-                notice = COPIED_NOTICE
+                notice = self._copy(text)
             else:
                 notify(f"Transcription failed: {e}")
         finally:
             self._busy = False
             self._show_result(notice)
+            try:  # the menu is a convenience; it never blocks a result
+                self._refresh_recent()
+            except Exception:
+                log(f"could not refresh recent dictations:\n{traceback.format_exc()}")
+
+    def _copy(self, text: str) -> str:
+        """Put text HushType did not paste on the clipboard, and return the
+        notice. It says the one before is in the menu only when this copy
+        replaces an earlier copy still on the clipboard that Copy a recent
+        dictation really lists."""
+        replaced = False
+        with contextlib.suppress(Exception):  # the copy itself must happen
+            before = get_clipboard()
+            replaced = (
+                before is not None
+                and before != text
+                and before == getattr(self, "_last_copied", None)
+                and any(
+                    e["text"] == before
+                    for e in history.recent(HISTORY_PATH, RECENT_COPIES)
+                )
+            )
+        set_clipboard(text)
+        self._last_copied = text
+        return REPLACED_NOTICE if replaced else COPIED_NOTICE
 
     # -- learning from edits ------------------------------------------------
     def _watch_edits(self, pasted: str) -> None:
@@ -263,8 +289,7 @@ class PipelineMixin:
         log(f"edited a {len(selection)}-char selection into {len(edited)} chars")
         self._save_history(f"[edit] {edited}", 0.0)
         if focus.changed(self._target_focus, focus.snapshot()):
-            set_clipboard(edited)
-            return COPIED_NOTICE
+            return self._copy(edited)
         paste_text(edited, self.cfg["clipboard_restore_delay_sec"])
         return "Edited"
 
@@ -347,7 +372,7 @@ class PipelineMixin:
                 return None
             pick, asked = options[index], True
         if not asked and focus.changed(self._target_focus, focus.snapshot()):
-            set_clipboard(pick.text)
+            self._copy(pick.text)
             return f'Copied "{pick.title}". Press ⌘V to paste'
         paste_text(pick.text, self.cfg["clipboard_restore_delay_sec"])
         log("pasted a saved recording")
@@ -379,10 +404,10 @@ class PipelineMixin:
             formatted = format_text(
                 text, prompt, self.cfg["format_model"], self.cfg["format_timeout_sec"]
             )
-            set_clipboard(formatted)
+            self._copy(formatted)
             notify(f"Formatted for {target} and copied. Paste where you need it.")
         except FormatError:
-            set_clipboard(text)
+            self._copy(text)
             notify("Ollama is not running, so the text was copied as you said it.")
             formatted = text
         self._save_history(f"[{target}] {formatted}", duration)
