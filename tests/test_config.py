@@ -110,3 +110,27 @@ def test_migrate_keeps_data_when_config_is_corrupt(tmp_path):
     (old / "config.json").write_text("{not json")
     assert migrate_legacy_dir(new, old) is True
     assert (new / "config.json").read_text() == "{not json"
+
+
+def test_new_install_keeps_7_days_of_history(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    assert config.load_config()["recent_days"] == 7
+
+
+def test_update_keeps_history_with_no_age_limit(tmp_path, monkeypatch):
+    # a settings file from before the span setting: history then had no age
+    # limit, so an update must not start deleting by age without asking
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    (tmp_path / "config.json").write_text(json.dumps({"hotkey": "cmd_r"}))
+    cfg = config.load_config()
+    assert cfg["recent_days"] is None
+    config.save_config(cfg)  # and it stays that way after saving
+    assert config.load_config()["recent_days"] is None
+    (tmp_path / "config.json").write_text(json.dumps({"recent_days": 1}))
+    assert config.load_config()["recent_days"] == 1
+
+
+def test_settings_file_that_is_not_an_object_is_ignored(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_DIR", tmp_path)
+    (tmp_path / "config.json").write_text("[1, 2]")
+    assert config.load_config()["hotkey"] == "alt_r"

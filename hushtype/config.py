@@ -28,6 +28,7 @@ DEFAULTS = {
     "format_model": "qwen2.5:3b",  # platform formatting: faithful, off-path
     "polish_timeout_sec": 6,
     "show_overlay": True,
+    "recent_days": 7,  # how many days of dictations Home lists (1, 7, 14 or 30)
     # read names from the screen so Whisper spells them right (stays local)
     "context_awareness": True,
     # "Tuesday, no wait, Wednesday" -> "Wednesday" (uses Ollama when present)
@@ -151,7 +152,13 @@ def load_config() -> dict:
     if path.exists():
         # a corrupt config falls back to defaults
         with contextlib.suppress(json.JSONDecodeError, OSError):
-            cfg.update(json.loads(path.read_text()))
+            saved = json.loads(path.read_text())
+            if isinstance(saved, dict):
+                # saved before the span setting, when history had no age
+                # limit: keep that (None) until the person picks a span, so
+                # an update never deletes dictations without asking
+                saved.setdefault("recent_days", None)
+                cfg.update(saved)
     cfg["dictionary_path"] = str(Path(cfg["dictionary_path"]).expanduser())
     return cfg
 
