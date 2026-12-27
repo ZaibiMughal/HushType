@@ -1,5 +1,6 @@
 import threading
 
+import mlx.core as mx
 import mlx_whisper
 import numpy as np
 import tqdm
@@ -67,6 +68,11 @@ def model_path(repo: str) -> str:
 # single pass plus our guards is the better trade.
 _TUNED = dict(temperature=0.0, condition_on_previous_text=False)
 
+# mlx keeps freed graphics buffers for reuse, by default up to almost all of
+# memory, and dictations of different lengths keep asking for new sizes: the
+# app grew to about 11 GB. 512 MB keeps the speed and gives the rest back.
+MLX_CACHE_LIMIT = 512 * 1024 * 1024
+
 
 class Transcriber:
     def __init__(self, model_repo: str, language: str, dictionary_path: str):
@@ -76,6 +82,7 @@ class Transcriber:
         self._task = None  # None => transcribe; "translate" => Whisper translate
         self._paths: dict[str, str] = {}
         self.retried = False  # the last transcribe() ran again without hints
+        mx.set_cache_limit(MLX_CACHE_LIMIT)  # before any model loads
 
     def configure(self, model_repo: str, task: str | None = None) -> None:
         """Switch model/task; next transcribe() reloads (one-time cost per switch)."""

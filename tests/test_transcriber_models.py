@@ -40,3 +40,19 @@ def test_progress_bars_start_no_resource_tracker():
     for _ in tqdm(range(2), disable=False):
         pass
     assert resource_tracker._resource_tracker._pid is None
+
+
+def test_graphics_cache_is_capped_before_the_model_loads(monkeypatch):
+    # without a cap mlx keeps every freed buffer, and HushType grew to ~11 GB
+    order = []
+    monkeypatch.setattr(
+        transcriber.mx, "set_cache_limit", lambda n: order.append(("limit", n))
+    )
+    monkeypatch.setattr(
+        transcriber.mlx_whisper, "transcribe", lambda *a, **k: order.append("load")
+    )
+    monkeypatch.setattr(transcriber, "model_path", lambda repo: repo)
+    t = transcriber.Transcriber("someone/model", "auto", "dictionary.txt")
+    t.warmup()
+    assert order == [("limit", transcriber.MLX_CACHE_LIMIT), "load"]
+    assert transcriber.MLX_CACHE_LIMIT == 512 * 1024 * 1024

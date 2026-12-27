@@ -26,6 +26,12 @@ All notable changes to HushType are listed here. The format follows
   spinner with the current step (Transcribing, Fixing, Polishing). With
   Reduce Motion on, the dot does not pulse and the bars do not glide.
 
+### Fixed
+
+- HushType no longer grows to many gigabytes of memory over days of
+  dictation. It now keeps at most 512 MB of spare graphics memory for reuse
+  and gives the rest back, with the same speed and the same text.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
